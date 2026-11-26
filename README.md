@@ -1,11 +1,8 @@
-# MMM-Template
-Use this template for creating new MagicMirror² modules.
+# MMM-iCloudReminders
 
-See the [wiki page](https://github.com/Dennis-Rosenbaum/MMM-Template/wiki) for an in depth overview of how to get started.
+*MMM-iCloudReminders* is a [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) module in development. It will display incomplete reminders from a list you continue to manage in Apple Reminders. The list must be stored in iCloud, with iCloud sync enabled for Reminders.
 
-# MMM-Template
-
-*MMM-Template* is a module for [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) that displays ... [Module description]
+This repository currently contains the starter module. The planned integration will use the PyiCloud Python library to retrieve the reminders.
 
 ## Screenshot
 
@@ -27,7 +24,7 @@ git clone [GitHub url]
 Go to the module directory and pull the latest changes:
 
 ```bash
-cd ~/MagicMirror/modules/MMM-Template
+cd ~/MagicMirror/modules/MMM-iCloudReminders
 git pull
 ```
 
@@ -41,7 +38,7 @@ Minimal configuration to use the module:
 
 ```js
     {
-        module: 'MMM-Template',
+        module: 'MMM-iCloudReminders',
         position: 'lower_third'
     },
 ```
@@ -50,7 +47,7 @@ Configuration with all options:
 
 ```js
     {
-        module: 'MMM-Template',
+        module: 'MMM-iCloudReminders',
         position: 'lower_third',
         config: {
             exampleContent: 'Welcome world'
@@ -78,7 +75,7 @@ Notification|Description
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE.md) file for details.
+This module is licensed under the GNU General Public License v3.0 or later. See [LICENSE](LICENSE). It is based on [MMM-Template](https://github.com/Dennis-Rosenbaum/MMM-Template) by Dennis Rosenbaum, originally licensed under MIT. The original licence and copyright notice are retained in [LICENSES/MIT-Template.txt](LICENSES/MIT-Template.txt).
 
 ## Changelog
 

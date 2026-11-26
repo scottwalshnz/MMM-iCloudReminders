@@ -1,8 +1,8 @@
 {
-  "name": "mmm-template",
+  "name": "mmm-icloudreminders",
   "version": "1.0.0",
   "description": "[Module description]",
-  "main": "MMM-Template.js",
+  "main": "MMM-iCloudReminders.js",
   "scripts": {
     "lint": "eslint",
     "lint:fix": "eslint --fix",
@@ -16,7 +16,7 @@
     "template"
   ],
   "author": "[Author]",
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "bugs": {
     "url": "[GitHub url]/issues"
   },

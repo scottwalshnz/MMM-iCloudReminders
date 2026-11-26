@@ -1,4 +1,13 @@
-Module.register("MMM-Template", {
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2024 Dennis Rosenbaum (original MMM-Template)
+ * Copyright (c) 2026 Scott Walsh (modifications)
+ * Modified 2026-11-26: licensing notices and module name.
+ * Original MIT licence: LICENSES/MIT-Template.txt
+ * GPLv3 licence: LICENSE
+ */
+
+Module.register("MMM-iCloudReminders", {
 
   defaults: {
     exampleContent: ""

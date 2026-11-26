@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2024 Dennis Rosenbaum (original MMM-Template)
+ * Copyright (c) 2026 Scott Walsh (modifications)
+ * Modified 2026-11-26: licensing notices.
+ * Original MIT licence: LICENSES/MIT-Template.txt
+ * GPLv3 licence: LICENSE
+ */
+
 const NodeHelper = require("node_helper")
 
 module.exports = NodeHelper.create({
