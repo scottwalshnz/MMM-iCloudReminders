@@ -27,6 +27,37 @@ cd ~/MagicMirror/modules
 git clone --branch devl https://github.com/scottwalshnz/MMM-iCloudReminders.git
 ```
 
+### Set up PyiCloud
+
+Use Python 3.10 or later in the environment that runs the MagicMirror² service. In a container, install the dependency when building the image and mount a persistent session directory outside the web root. On a host, a virtual environment works too. Put its `bin` directory first in the **service's** `PATH` and in your setup shell. For example, a service using `/opt/pyicloud` adds `/opt/pyicloud/bin` ahead of its existing path. Restart the service if you change its environment.
+
+From the module directory in that environment, install the pin. Run the version check as the service user.
+
+```sh
+python3 --version
+python3 -m pip install -r requirements.txt
+python3 -c "from importlib.metadata import version; print(version('pyicloud'))"
+```
+
+The last command should print `2026.11.2`. For the following commands use a shell as the mirror service user, inside the service container if applicable. Choose a private directory that the service user owns. Reuse that directory on renewal and after a restart.
+
+**First sign-in and renewal.** Before using the CLI on a running mirror, stop reminder polling for the account and wait for its active adapter process to exit. The starter does not poll iCloud. Replace the example account and directory below with yours. For first sign-in, or when the session expires, run `auth login` and complete any password or Apple verification prompts in your terminal.
+
+```sh
+apple_id='owner@example.com'
+session_dir='/var/lib/pyicloud'
+umask 077
+mkdir -p "$session_dir"
+chmod 700 "$session_dir"
+icloud auth login --username "$apple_id" --session-dir "$session_dir"
+```
+
+**List discovery.** With a valid saved session, run the listing directly. Keep the full ID, including the `List/` prefix, and the scope and zone information to distinguish lists with the same title. Resume polling only after the CLI exits.
+
+```sh
+icloud reminders lists --username "$apple_id" --session-dir "$session_dir" --format json
+```
+
 ### Update
 
 Pull the latest changes from the branch your checkout tracks, then restart MagicMirror².
