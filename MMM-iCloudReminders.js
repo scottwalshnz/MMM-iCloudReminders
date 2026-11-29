@@ -8,6 +8,7 @@ Module.register("MMM-iCloudReminders", {
     lists: null,
     initialDelayMs: 10_000,
     refreshIntervalMs: 900_000,
+    showCompleted: false,
   },
 
   getStyles() {
@@ -15,7 +16,7 @@ Module.register("MMM-iCloudReminders", {
   },
 
   start() {
-    const { account, lists, initialDelayMs, refreshIntervalMs } = this.config
+    const { account, lists, initialDelayMs, refreshIntervalMs, showCompleted } = this.config
     const selectors = Array.isArray(lists) ? [...lists] : [lists]
     this.groups = null
     this.error = null
@@ -32,14 +33,19 @@ Module.register("MMM-iCloudReminders", {
       return
     }
 
-    const tick = () => this.requestRefresh(account, selectors)
+    if (typeof showCompleted !== "boolean") {
+      this.error = { code: "CONFIG", message: "Set showCompleted to true or false." }
+      return
+    }
+
+    const tick = () => this.requestRefresh(account, selectors, showCompleted)
     setTimeout(() => {
       setInterval(tick, refreshIntervalMs)
       tick()
     }, initialDelayMs)
   },
 
-  requestRefresh(account, selectors) {
+  requestRefresh(account, selectors, showCompleted) {
     if (this.pendingRequestId !== null) return
 
     // getRandomValues also works on mirrors served over plain HTTP.
@@ -47,7 +53,7 @@ Module.register("MMM-iCloudReminders", {
     this.queueNoticeReceived = false
     this.armWatchdog(100_000)
     this.sendSocketNotification("ICLOUD_REMINDERS_REFRESH", {
-      instanceId: this.identifier, requestId: this.pendingRequestId, account, lists: selectors,
+      instanceId: this.identifier, requestId: this.pendingRequestId, account, lists: selectors, showCompleted,
     })
   },
 
@@ -113,15 +119,19 @@ Module.register("MMM-iCloudReminders", {
       wrapper.textContent = "Loading reminders…"
     } else if (this.groups.length === 0) {
       const empty = document.createElement("div")
-      empty.textContent = "No incomplete reminders."
+      empty.textContent = this.config.showCompleted ? "No reminders." : "No incomplete reminders."
       wrapper.appendChild(empty)
     } else {
       for (const group of this.groups) {
         for (const row of group.rows) {
+          const reminder = document.createElement("div")
+          reminder.className = "reminder-row"
+          if (row.completed) reminder.classList.add("is-completed")
           const title = document.createElement("div")
           title.className = "reminder-title"
           title.textContent = row.title
-          wrapper.appendChild(title)
+          reminder.appendChild(title)
+          wrapper.appendChild(reminder)
         }
       }
     }

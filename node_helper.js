@@ -35,7 +35,8 @@ module.exports = NodeHelper.create({
   readLists(request, onQueued) {
     if (!request || typeof request.instanceId !== "string" || typeof request.requestId !== "string"
       || typeof request.account !== "string" || !request.account.trim() || !Array.isArray(request.lists)
-      || request.lists.length === 0 || !request.lists.every(selector => typeof selector === "string" && selector.trim())) {
+      || request.lists.length === 0 || !request.lists.every(selector => typeof selector === "string" && selector.trim())
+      || typeof request.showCompleted !== "boolean") {
       return Promise.reject(readError("CONFIG"))
     }
 
@@ -103,7 +104,7 @@ module.exports = NodeHelper.create({
       || typeof payload.requestId !== "string") return
     if (this.pendingReads?.has(requestKey(payload))) return
 
-    const { instanceId, requestId } = payload
+    const { instanceId, requestId, showCompleted } = payload
     let data
     try {
       data = await this.readLists(payload, (jobsAhead) => {
@@ -119,9 +120,10 @@ module.exports = NodeHelper.create({
 
     const groups = []
     for (const [index, batch] of data.batches.entries()) {
-      const rows = batch.reminders
-        .filter(row => !row.completed && !row.deleted)
-        .map(row => ({ title: row.title }))
+      const rowsById = new Map(batch.reminders.map(row => [row.id, row]))
+      const rows = [...rowsById.values()]
+        .filter(row => !row.deleted && (showCompleted || !row.completed))
+        .map(({ title, completed }) => ({ title, completed }))
       if (rows.length) groups.push({ listTitle: data.lists[index].title, rows })
     }
     this.sendSocketNotification("ICLOUD_REMINDERS_RESULT", { instanceId, requestId, listCount: data.lists.length, groups })

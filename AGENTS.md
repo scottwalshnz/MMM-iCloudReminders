@@ -3,7 +3,7 @@
 ## Project scope
 
 - Work on `devl` unless the user specifies another branch.
-- Each MagicMirror² instance displays incomplete reminders from its selected iCloud lists. Users manage reminders in Apple Reminders with iCloud sync enabled.
+- Each MagicMirror² instance displays reminders from its selected iCloud lists. Completed reminders are hidden by default. Users manage reminders in Apple Reminders with iCloud sync enabled.
 
 ## Implementation
 

@@ -1,8 +1,8 @@
 # MMM-iCloudReminders
 
-MMM-iCloudReminders is a read-only [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) display. Each instance refreshes the incomplete reminders from its selected iCloud lists. Add, edit or complete reminders in Apple Reminders with iCloud sync enabled.
+MMM-iCloudReminders is a read-only [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) display. Each instance refreshes reminders from its selected iCloud lists. Add, edit or complete reminders in Apple Reminders with iCloud sync enabled.
 
-After your edits sync to iCloud, the next successful refresh of all selected lists replaces the displayed reminders. If the instance shows only incomplete reminders, that refresh removes any you completed. The display clears its reminder rows when none remain.
+After your edits sync to iCloud, the next successful refresh of all selected lists replaces the displayed reminders. By default the instance shows only incomplete reminders, so that refresh removes any you completed. Set `showCompleted: true` to keep completed reminders visible with a line through their titles. The display clears its reminder rows when none remain.
 
 A failed read shows an error. If an earlier refresh succeeded, its rows stay on screen with a **Stale** label until all selected lists refresh successfully. “No incomplete reminders.” by itself means the last read found none. The same message with **Stale** and an error means the last successful read was empty and the current contents are unknown. If the error is **AUTH**, follow the [host sign-in and renewal instructions](#set-up-pyicloud).
 
@@ -114,6 +114,7 @@ Setting `lists: "Errands"` selects the first list, pink. To display the blue lis
     lists: "List/00000000-0000-0000-0000-000000000002",
     initialDelayMs: 2000,
     refreshIntervalMs: 5000,
+    showCompleted: true,
   },
 },
 ```
@@ -130,6 +131,7 @@ To show both lists in one instance, set `lists: ["Errands", "List/00000000-0000-
 | `lists` | String or non-empty array of strings | Required | Each selector is a non-empty exact title or full ID. Selectors starting with `List/` match by ID. A title selects its first exact match in discovery order. An unmatched selector or an ID matching several lists gives a `LIST` error. |
 | `initialDelayMs` | Integer | `10000` | Milliseconds before the first tick, from 0 to 2,147,483,647. |
 | `refreshIntervalMs` | Integer | `900000` | Milliseconds between ticks, from 1 to 2,147,483,647. |
+| `showCompleted` | Boolean | `false` | Include completed reminders and strike through their titles. |
 
 ## Developer commands
 
