@@ -2,6 +2,8 @@
 
 MMM-iCloudReminders is a read-only [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) display. Each instance refreshes the incomplete reminders from its selected iCloud lists. Add, edit or complete reminders in Apple Reminders with iCloud sync enabled.
 
+After your edits sync to iCloud, the next successful refresh of all selected lists replaces the displayed reminders. If the instance shows only incomplete reminders, that refresh removes any you completed. The display clears its reminder rows when none remain.
+
 Use the mirror only with trusted clients. MagicMirror² broadcasts the selected reminder text to every connected client using this module. Each instance uses the request identifiers to display its own results.
 
 ## Documentation
