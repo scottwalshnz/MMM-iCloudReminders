@@ -8,7 +8,7 @@
  */
 
 const NodeHelper = require("node_helper")
-const { fullId, readError, startRead, maxReadMs } = require("./adapter-exchange")
+const { readError, startRead, maxReadMs } = require("./adapter-exchange")
 
 function requestKey({ instanceId, requestId }) {
   return JSON.stringify([instanceId, requestId])
@@ -35,7 +35,7 @@ module.exports = NodeHelper.create({
   readLists(request, onQueued) {
     if (!request || typeof request.instanceId !== "string" || typeof request.requestId !== "string"
       || typeof request.account !== "string" || !request.account.trim() || !Array.isArray(request.lists)
-      || request.lists.length !== 1 || !fullId(request.lists[0], "List/")) {
+      || request.lists.length === 0 || !request.lists.every(selector => typeof selector === "string" && selector.trim())) {
       return Promise.reject(readError("CONFIG"))
     }
 
@@ -117,10 +117,13 @@ module.exports = NodeHelper.create({
       return
     }
 
-    const rows = data.batches[0].reminders
-      .filter(row => !row.completed && !row.deleted)
-      .map(row => ({ title: row.title }))
-    const groups = rows.length ? [{ listTitle: data.lists[0].title, rows }] : []
-    this.sendSocketNotification("ICLOUD_REMINDERS_RESULT", { instanceId, requestId, listCount: 1, groups })
+    const groups = []
+    for (const [index, batch] of data.batches.entries()) {
+      const rows = batch.reminders
+        .filter(row => !row.completed && !row.deleted)
+        .map(row => ({ title: row.title }))
+      if (rows.length) groups.push({ listTitle: data.lists[index].title, rows })
+    }
+    this.sendSocketNotification("ICLOUD_REMINDERS_RESULT", { instanceId, requestId, listCount: data.lists.length, groups })
   },
 })

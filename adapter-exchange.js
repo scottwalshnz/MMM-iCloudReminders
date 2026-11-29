@@ -38,8 +38,29 @@ function validReminder(row) {
     && typeof row.title === "string" && typeof row.completed === "boolean" && typeof row.deleted === "boolean"
 }
 
+function sameRoute(left, right) {
+  return refFields.every(field => left[field] === right[field])
+}
+
+function resolveLists(selectors, discovered) {
+  const selected = []
+  for (const selector of selectors) {
+    let match
+    if (selector.startsWith("List/")) {
+      const matches = discovered.filter(list => list.ref.id === selector)
+      if (matches.length !== 1) return null
+      match = matches[0]
+    } else {
+      match = discovered.find(list => list.title === selector)
+      if (!match) return null
+    }
+    if (!selected.some(list => sameRoute(list.ref, match.ref))) selected.push(match)
+  }
+  return selected
+}
+
 function validBatch(batch, ref) {
-  return validRef(batch?.ref) && refFields.every(key => batch.ref[key] === ref[key])
+  return validRef(batch?.ref) && sameRoute(batch.ref, ref)
     && Array.isArray(batch.reminderIds) && batch.reminderIds.every(id => fullId(id, "Reminder/"))
     && Array.isArray(batch.reminders) && batch.reminders.every(validReminder)
 }
@@ -100,24 +121,24 @@ function startRead({ account, lists, instanceId, requestId }, resolve, reject, s
         abort("DATA")
         return
       }
-      const matches = frame.lists.filter(list => list.ref.id === lists[0])
-      if (matches.length !== 1) {
+      selected = resolveLists(lists, frame.lists)
+      if (!selected) {
         errorCode = "LIST"
         op = null
         child.stdin.end()
         return
       }
-      selected = matches[0]
       op = "fetch"
-      child.stdin.end(command({ refs: [selected.ref] }))
+      child.stdin.end(command({ refs: selected.map(list => list.ref) }))
       return
     }
 
-    if (!Array.isArray(frame.batches) || frame.batches.length !== 1 || !validBatch(frame.batches[0], selected.ref)) {
+    if (!Array.isArray(frame.batches) || frame.batches.length !== selected.length
+      || !frame.batches.every((batch, index) => validBatch(batch, selected[index].ref))) {
       abort("DATA")
       return
     }
-    result = { lists: [selected], batches: frame.batches }
+    result = { lists: selected, batches: frame.batches }
     op = null
   }
 
@@ -164,4 +185,4 @@ function startRead({ account, lists, instanceId, requestId }, resolve, reject, s
   return child
 }
 
-module.exports = { fullId, readError, startRead, maxReadMs: READ_TIMEOUT_MS + TERMINATION_GRACE_MS }
+module.exports = { readError, startRead, maxReadMs: READ_TIMEOUT_MS + TERMINATION_GRACE_MS }

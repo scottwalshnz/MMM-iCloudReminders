@@ -16,13 +16,13 @@ Module.register("MMM-iCloudReminders", {
 
   start() {
     const { account, lists, initialDelayMs, refreshIntervalMs } = this.config
-    const selectors = Array.isArray(lists) ? lists : [lists]
+    const selectors = Array.isArray(lists) ? [...lists] : [lists]
     this.groups = null
     this.error = null
     this.pendingRequestId = null
-    if (typeof account !== "string" || !account.trim() || selectors.length !== 1
-      || typeof selectors[0] !== "string" || !selectors[0].startsWith("List/") || selectors[0].length <= 5) {
-      this.error = { code: "CONFIG", message: "Set an account alias and one full list ID." }
+    if (typeof account !== "string" || !account.trim() || selectors.length === 0
+      || !selectors.every(selector => typeof selector === "string" && selector.trim())) {
+      this.error = { code: "CONFIG", message: "Set an account alias and at least one list title or full ID." }
       return
     }
 

@@ -1,6 +1,6 @@
 # MMM-iCloudReminders
 
-MMM-iCloudReminders is a read-only [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) display. Each instance refreshes the incomplete reminders from its configured iCloud list. Add, edit or complete reminders in Apple Reminders with iCloud sync enabled.
+MMM-iCloudReminders is a read-only [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) display. Each instance refreshes the incomplete reminders from its selected iCloud lists. Add, edit or complete reminders in Apple Reminders with iCloud sync enabled.
 
 Use the mirror only with trusted clients. MagicMirror² broadcasts the selected reminder text to every connected client using this module. Each instance uses the request identifiers to display its own results.
 
@@ -92,7 +92,14 @@ Add the module to the `modules` array in MagicMirror²’s `config/config.js`, t
 
 ### Example configuration
 
-Replace the example ID with the full ID from the CLI listing. To display a second list, add another module entry with its ID.
+Suppose Apple Reminders has a pink and a blue list both called `Errands`. Run the list discovery command above with `--format text` to see the IDs alongside the list colours. For example, these are the relevant columns in discovery order.
+
+| ID | Title | Color |
+| --- | --- | --- |
+| `List/00000000-0000-0000-0000-000000000001` | Errands | pink |
+| `List/00000000-0000-0000-0000-000000000002` | Errands | blue |
+
+Setting `lists: "Errands"` selects the first list, pink. To display the blue list, copy the second row’s full ID into `config.js` as shown below. Substitute the ID from your own listing.
 
 ```js
 {
@@ -100,7 +107,7 @@ Replace the example ID with the full ID from the CLI listing. To display a secon
   position: "top_left",
   config: {
     account: "home",
-    lists: "List/00000000-0000-0000-0000-000000000001",
+    lists: "List/00000000-0000-0000-0000-000000000002",
     initialDelayMs: 2000,
     refreshIntervalMs: 5000,
   },
@@ -109,12 +116,14 @@ Replace the example ID with the full ID from the CLI listing. To display a secon
 
 This example requests reminders after two seconds and checks every five seconds. Omit the timing options to use a 10-second delay and a 15-minute interval.
 
+To show both lists in one instance, set `lists: ["Errands", "List/00000000-0000-0000-0000-000000000002"]`. Lists appear in the order selected. If several selectors identify the same list, its first position wins.
+
 ### Configuration options
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `account` | String | Required | Non-empty account alias from the host account map. |
-| `lists` | String or single-element array | Required | One full iCloud list ID, including `List/`. |
+| `lists` | String or non-empty array of strings | Required | Each selector is a non-empty exact title or full ID. Selectors starting with `List/` match by ID. A title selects its first exact match in discovery order. An unmatched selector or an ID matching several lists gives a `LIST` error. |
 | `initialDelayMs` | Integer | `10000` | Milliseconds before the first tick, from 0 to 2,147,483,647. |
 | `refreshIntervalMs` | Integer | `900000` | Milliseconds between ticks, from 1 to 2,147,483,647. |
 
