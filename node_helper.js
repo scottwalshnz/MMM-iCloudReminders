@@ -12,6 +12,22 @@ const { fullId, readError, startRead } = require("./adapter-exchange")
 
 module.exports = NodeHelper.create({
 
+  start() {
+    this.stopping = false
+  },
+
+  stop() {
+    this.stopping = true
+    const closing = []
+    for (const queue of this.accountQueues?.values() ?? []) {
+      for (const job of queue.splice(1)) job.reject(readError("FETCH"))
+      const active = queue[0]
+      active.controller.abort()
+      closing.push(active.promise)
+    }
+    return Promise.allSettled(closing)
+  },
+
   readLists(request) {
     if (!request || typeof request.instanceId !== "string" || typeof request.requestId !== "string"
       || typeof request.account !== "string" || !request.account.trim() || !Array.isArray(request.lists)
@@ -21,12 +37,13 @@ module.exports = NodeHelper.create({
 
     // A read can fail before close. The queue still owns the session until close.
     return new Promise((resolve, reject) => {
-      this.queueRead(request.account, () => startRead(request, resolve, reject))
+      this.queueRead(request.account, signal => startRead(request, resolve, reject, signal))
         .catch(() => reject(readError("FETCH")))
     })
   },
 
   queueRead(account, startChild) {
+    if (this.stopping) return Promise.reject(readError("FETCH"))
     this.accountQueues ??= new Map()
     let queue = this.accountQueues.get(account)
     if (!queue) {
@@ -34,14 +51,14 @@ module.exports = NodeHelper.create({
       this.accountQueues.set(account, queue)
     }
 
-    return new Promise((resolve, reject) => {
-      queue.push({ startChild, resolve, reject })
-      if (queue.length === 1) this.startQueuedRead(account, queue)
-    })
+    const job = { startChild, ...Promise.withResolvers() }
+    queue.push(job)
+    if (queue.length === 1) this.startQueuedRead(account, queue)
+    return job.promise
   },
 
   startQueuedRead(account, queue) {
-    const { startChild, resolve, reject } = queue[0]
+    const job = queue[0]
     const release = () => {
       queue.shift()
       if (queue.length === 0) {
@@ -52,14 +69,15 @@ module.exports = NodeHelper.create({
     }
 
     try {
-      const child = startChild()
+      job.controller = new AbortController()
+      const child = job.startChild(job.controller.signal)
       // Keep the saved session occupied until the child and its stdio close.
       child.once("close", () => {
-        resolve()
+        job.resolve()
         release()
       })
     } catch (error) {
-      reject(error)
+      job.reject(error)
       // A failed start produced no child to wait for.
       queueMicrotask(release)
     }

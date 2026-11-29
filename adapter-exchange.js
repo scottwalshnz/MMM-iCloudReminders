@@ -5,6 +5,8 @@ const path = require("node:path")
 
 const READ_TIMEOUT_MS = 90_000
 const TERMINATION_GRACE_MS = 5_000
+// MagicMirror can force quit after three seconds, including helper cleanup.
+const SHUTDOWN_GRACE_MS = 1_000
 
 const messages = {
   CONFIG: "Check the reminders settings and account configuration.",
@@ -42,7 +44,7 @@ function validBatch(batch, ref) {
     && Array.isArray(batch.reminders) && batch.reminders.every(validReminder)
 }
 
-function startRead({ account, lists, instanceId, requestId }, resolve, reject) {
+function startRead({ account, lists, instanceId, requestId }, resolve, reject, signal) {
   const child = spawn("python3", [path.join(__dirname, "icloud_reminders.py")])
   const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
   let partial = ""
@@ -58,16 +60,23 @@ function startRead({ account, lists, instanceId, requestId }, resolve, reject) {
     return JSON.stringify({ instanceId, requestId, op, ...fields }) + "\n"
   }
 
-  function abort(code) {
+  function killIfRunning() {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL")
+  }
+
+  function shutdown() {
+    if (stopped) killIfRunning()
+    else abort("FETCH", SHUTDOWN_GRACE_MS)
+  }
+
+  function abort(code, graceMs = TERMINATION_GRACE_MS) {
     if (stopped) return
     stopped = true
     clearTimeout(deadline)
     reject(readError(code))
     if (!child.stdin.writableEnded) child.stdin.end()
     child.kill("SIGTERM")
-    terminationTimer = setTimeout(() => {
-      if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL")
-    }, TERMINATION_GRACE_MS)
+    terminationTimer = setTimeout(killIfRunning, graceMs)
   }
 
   function receive(frame) {
@@ -142,13 +151,16 @@ function startRead({ account, lists, instanceId, requestId }, resolve, reject) {
   child.once("close", (code) => {
     clearTimeout(deadline)
     clearTimeout(terminationTimer)
+    signal?.removeEventListener("abort", shutdown)
     if (stopped) return
     if (errorCode) reject(readError(errorCode))
     else if (code !== 0) reject(readError("FETCH"))
     else if (result) resolve(result)
     else reject(readError("DATA"))
   })
-  child.stdin.write(command({ account }))
+  signal?.addEventListener("abort", shutdown, { once: true })
+  if (signal?.aborted) shutdown()
+  else child.stdin.write(command({ account }))
   return child
 }
 
