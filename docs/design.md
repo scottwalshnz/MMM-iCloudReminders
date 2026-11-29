@@ -170,7 +170,7 @@ flowchart LR
     Z -->|Date and time| R
 ```
 
-Manual order is verified for tested incomplete top-level rows. Check a reordered pair of nested siblings and a completed row against `reminder_ids` on a test list. Also compare an all-day item and a floating timed item near a day boundary on a mirror outside UTC against Apple Reminders. The model fields establish the encoding available to the adapter. These device checks establish how Apple populates them. [AD-DATA-002](architectural-decisions.md#ad-data-002--use-the-lists-id-sequence-for-manual-order)
+In the nested manual-order check, two incomplete sibling subtasks swapped fifth and sixth places in Apple Reminders, the list’s `reminder_ids` and the mirror. The raw fetched rows kept their previous order. A completed subtask under another parent remained second in the app, the ID sequence and the mirror. The check covered one sibling move and a stationary completed row. Ordering after a move of a completed row or a deeper descendant remains unverified. Also compare an all-day item and a floating timed item near a day boundary on a mirror outside UTC against Apple Reminders. The model fields establish the encoding available to the adapter. These device checks establish how Apple populates them. [AD-DATA-002](architectural-decisions.md#ad-data-002--use-the-lists-id-sequence-for-manual-order)
 
 ## Mirror display
 

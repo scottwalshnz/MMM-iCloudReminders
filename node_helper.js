@@ -115,7 +115,7 @@ module.exports = NodeHelper.create({
         this.sendSocketNotification("ICLOUD_REMINDERS_QUEUED", { instanceId, requestId, waitMs })
       })
       for (const [index, batch] of data.batches.entries()) {
-        const rows = hierarchyRows(batch.reminders, showCompleted)
+        const rows = hierarchyRows(batch, showCompleted)
         if (rows.length) groups.push({ listTitle: data.lists[index].title, rows })
       }
     } catch (cause) {

@@ -20,7 +20,7 @@ function originalDepth(id, byId, depths) {
   return depths.get(id)
 }
 
-function hierarchyRows(reminders, showCompleted) {
+function hierarchyRows({ reminders, reminderIds }, showCompleted) {
   const byId = new Map(reminders.map(row => [row.id, row]))
   const depths = new Map()
   const selected = new Map()
@@ -29,8 +29,13 @@ function hierarchyRows(reminders, showCompleted) {
     if (originalDepth(row.id, byId, depths) <= 2) selected.set(row.id, row)
   }
 
+  // Insertion order keeps the first occurrence of each eligible ID.
+  const rankedIds = new Set(reminderIds.filter(id => selected.has(id)))
+  if (rankedIds.size !== selected.size) throw readError("DATA")
+
   const children = new Map()
-  for (const row of selected.values()) {
+  for (const id of rankedIds) {
+    const row = selected.get(id)
     let parentId = row.parentId
     while (parentId !== null && !selected.has(parentId)) parentId = byId.get(parentId).parentId
     if (!children.has(parentId)) children.set(parentId, [])

@@ -51,7 +51,7 @@ flowchart LR
 
 ### AD-DATA-002 — Use the list’s ID sequence for manual order
 
-In PyiCloud 2026.11.2, `reminder_ids` followed a manual reorder of incomplete top-level reminders in Apple Reminders, while `list_reminders(list).reminders` kept its previous order. Manual order among nested siblings remains unverified. [FR-007](requirements.md#fr-007--sort-order) · [PyiCloud list mapping](https://github.com/timlaing/pyicloud/blob/2026.11.2/pyicloud/services/reminders/_mappers.py#L63-L111)
+Use each eligible reminder’s first position in the list’s `reminder_ids` for manual order. In PyiCloud 2026.11.2, this sequence followed a manual reorder of incomplete top-level reminders and a separate reorder of two incomplete subtasks under one parent. The record order returned by `list_reminders(list).reminders` stayed unchanged in both tests. With completed reminders shown during the sibling move, Apple Reminders, the ID sequence and the mirror all kept a completed subtask of another parent in second place. [FR-007](requirements.md#fr-007--sort-order) · [PyiCloud list mapping](https://github.com/timlaing/pyicloud/blob/2026.11.2/pyicloud/services/reminders/_mappers.py#L63-L111)
 
 ### AD-DATA-003 — Apply one limit before grouping rows
 
