@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+const MAX_TIMER_DELAY_MS = 2_147_483_647
+
 Module.register("MMM-iCloudReminders", {
   defaults: {
     account: null,
     lists: null,
+    initialDelayMs: 10_000,
+    refreshIntervalMs: 900_000,
   },
 
   getStyles() {
@@ -11,7 +15,7 @@ Module.register("MMM-iCloudReminders", {
   },
 
   start() {
-    const { account, lists } = this.config
+    const { account, lists, initialDelayMs, refreshIntervalMs } = this.config
     const selectors = Array.isArray(lists) ? lists : [lists]
     this.groups = null
     this.error = null
@@ -21,6 +25,22 @@ Module.register("MMM-iCloudReminders", {
       this.error = { code: "CONFIG", message: "Set an account alias and one full list ID." }
       return
     }
+
+    if (!Number.isInteger(initialDelayMs) || initialDelayMs < 0 || initialDelayMs > MAX_TIMER_DELAY_MS
+      || !Number.isInteger(refreshIntervalMs) || refreshIntervalMs < 1 || refreshIntervalMs > MAX_TIMER_DELAY_MS) {
+      this.error = { code: "CONFIG", message: "Set a valid initial delay and refresh interval." }
+      return
+    }
+
+    const tick = () => this.requestRefresh(account, selectors)
+    setTimeout(() => {
+      setInterval(tick, refreshIntervalMs)
+      tick()
+    }, initialDelayMs)
+  },
+
+  requestRefresh(account, selectors) {
+    if (this.pendingRequestId !== null) return
 
     // getRandomValues also works on mirrors served over plain HTTP.
     this.pendingRequestId = crypto.getRandomValues(new Uint32Array(4)).join("-")
@@ -35,7 +55,7 @@ Module.register("MMM-iCloudReminders", {
     clearTimeout(this.watchdog)
     const requestId = this.pendingRequestId
     // A large queue can exceed the browser's signed 32-bit timer limit.
-    const delay = Math.min(waitMs, 2_147_483_647)
+    const delay = Math.min(waitMs, MAX_TIMER_DELAY_MS)
     this.watchdog = setTimeout(() => {
       if (this.pendingRequestId !== requestId) return
       if (delay < waitMs) {

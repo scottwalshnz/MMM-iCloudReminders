@@ -1,6 +1,6 @@
 # MMM-iCloudReminders
 
-MMM-iCloudReminders is a read-only [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) display. Each instance shows incomplete reminders from its configured iCloud list at startup. Add, edit or complete reminders in Apple Reminders with iCloud sync enabled.
+MMM-iCloudReminders is a read-only [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) display. Each instance refreshes the incomplete reminders from its configured iCloud list. Add, edit or complete reminders in Apple Reminders with iCloud sync enabled.
 
 Use the mirror only with trusted clients. MagicMirror² broadcasts the selected reminder text to every connected client using this module. Each instance uses the request identifiers to display its own results.
 
@@ -101,9 +101,13 @@ Replace the example ID with the full ID from the CLI listing. To display a secon
   config: {
     account: "home",
     lists: "List/00000000-0000-0000-0000-000000000001",
+    initialDelayMs: 2000,
+    refreshIntervalMs: 5000,
   },
 },
 ```
+
+This example requests reminders after two seconds and checks every five seconds. Omit the timing options to use a 10-second delay and a 15-minute interval.
 
 ### Configuration options
 
@@ -111,6 +115,8 @@ Replace the example ID with the full ID from the CLI listing. To display a secon
 | --- | --- | --- | --- |
 | `account` | String | Required | Non-empty account alias from the host account map. |
 | `lists` | String or single-element array | Required | One full iCloud list ID, including `List/`. |
+| `initialDelayMs` | Integer | `10000` | Milliseconds before the first tick, from 0 to 2,147,483,647. |
+| `refreshIntervalMs` | Integer | `900000` | Milliseconds between ticks, from 1 to 2,147,483,647. |
 
 ## Developer commands
 
