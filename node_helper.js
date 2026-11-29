@@ -8,6 +8,7 @@
  */
 
 const NodeHelper = require("node_helper")
+const { hierarchyRows } = require("./reminder-hierarchy")
 const { readError, startRead, maxReadMs } = require("./adapter-exchange")
 
 function requestKey({ instanceId, requestId }) {
@@ -106,26 +107,23 @@ module.exports = NodeHelper.create({
 
     const { instanceId, requestId, showCompleted } = payload
     let data
+    const groups = []
     try {
       data = await this.readLists(payload, (jobsAhead) => {
         // Include this read and allow five seconds for delivery to the browser.
         const waitMs = (jobsAhead + 1) * maxReadMs + 5_000
         this.sendSocketNotification("ICLOUD_REMINDERS_QUEUED", { instanceId, requestId, waitMs })
       })
+      for (const [index, batch] of data.batches.entries()) {
+        const rows = hierarchyRows(batch.reminders, showCompleted)
+        if (rows.length) groups.push({ listTitle: data.lists[index].title, rows })
+      }
     } catch (cause) {
       const { code, message } = readError(cause.code)
       this.sendSocketNotification("ICLOUD_REMINDERS_ERROR", { instanceId, requestId, code, message })
       return
     }
 
-    const groups = []
-    for (const [index, batch] of data.batches.entries()) {
-      const rowsById = new Map(batch.reminders.map(row => [row.id, row]))
-      const rows = [...rowsById.values()]
-        .filter(row => !row.deleted && (showCompleted || !row.completed))
-        .map(({ title, completed }) => ({ title, completed }))
-      if (rows.length) groups.push({ listTitle: data.lists[index].title, rows })
-    }
     this.sendSocketNotification("ICLOUD_REMINDERS_RESULT", { instanceId, requestId, listCount: data.lists.length, groups })
   },
 })

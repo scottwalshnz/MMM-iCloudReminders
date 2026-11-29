@@ -126,6 +126,7 @@ Module.register("MMM-iCloudReminders", {
         for (const row of group.rows) {
           const reminder = document.createElement("div")
           reminder.className = "reminder-row"
+          reminder.style.setProperty("--reminder-depth", row.depth)
           if (row.completed) reminder.classList.add("is-completed")
           const title = document.createElement("div")
           title.className = "reminder-title"

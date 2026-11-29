@@ -1,7 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
+.MMM-iCloudReminders {
+  --reminder-indent: 1em;
+  --reminder-depth: 0;
+}
+
 .MMM-iCloudReminders .reminder-title {
   color: #fff;
+  margin-inline-start: calc(var(--reminder-depth) * var(--reminder-indent));
 }
 
 .MMM-iCloudReminders .is-completed .reminder-title {

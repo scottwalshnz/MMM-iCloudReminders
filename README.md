@@ -133,6 +133,16 @@ To show both lists in one instance, set `lists: ["Errands", "List/00000000-0000-
 | `refreshIntervalMs` | Integer | `900000` | Milliseconds between ticks, from 1 to 2,147,483,647. |
 | `showCompleted` | Boolean | `false` | Include completed reminders and strike through their titles. |
 
+### Reminder indentation
+
+The mirror displays parents, children and grandchildren. Each level adds one indentation step, even when a completed ancestor is hidden. The default step is `1em`. To double it, add this rule to your MagicMirror² `custom.css`.
+
+```css
+.MMM-iCloudReminders {
+  --reminder-indent: 2em;
+}
+```
+
 ## Developer commands
 
 - `npm ci` installs the development dependencies from the lockfile.
