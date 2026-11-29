@@ -3,12 +3,16 @@
 const { spawn } = require("node:child_process")
 const path = require("node:path")
 
+const READ_TIMEOUT_MS = 90_000
+const TERMINATION_GRACE_MS = 5_000
+
 const messages = {
   CONFIG: "Check the reminders settings and account configuration.",
   AUTH: "Sign in to iCloud on the mirror host.",
   LIST: "Check the selected reminder lists.",
   FETCH: "Check the iCloud connection and saved session.",
   DATA: "The reminders data could not be read.",
+  TIMEOUT: "The reminders read timed out.",
 }
 
 function readError(code) {
@@ -47,6 +51,8 @@ function startRead({ account, lists, instanceId, requestId }, resolve, reject) {
   let result
   let errorCode
   let stopped = false
+  let terminationTimer
+  const deadline = setTimeout(() => abort("TIMEOUT"), READ_TIMEOUT_MS)
 
   function command(fields) {
     return JSON.stringify({ instanceId, requestId, op, ...fields }) + "\n"
@@ -55,9 +61,13 @@ function startRead({ account, lists, instanceId, requestId }, resolve, reject) {
   function abort(code) {
     if (stopped) return
     stopped = true
+    clearTimeout(deadline)
     reject(readError(code))
     if (!child.stdin.writableEnded) child.stdin.end()
-    child.kill()
+    child.kill("SIGTERM")
+    terminationTimer = setTimeout(() => {
+      if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL")
+    }, TERMINATION_GRACE_MS)
   }
 
   function receive(frame) {
@@ -67,7 +77,7 @@ function startRead({ account, lists, instanceId, requestId }, resolve, reject) {
       return
     }
     if (!frame.ok) {
-      if (typeof frame.code !== "string" || !Object.hasOwn(messages, frame.code)) {
+      if (typeof frame.code !== "string" || frame.code === "TIMEOUT" || !Object.hasOwn(messages, frame.code)) {
         abort("DATA")
         return
       }
@@ -130,6 +140,8 @@ function startRead({ account, lists, instanceId, requestId }, resolve, reject) {
   })
   // Node may still deliver stdout after exit. Only close can confirm a complete read.
   child.once("close", (code) => {
+    clearTimeout(deadline)
+    clearTimeout(terminationTimer)
     if (stopped) return
     if (errorCode) reject(readError(errorCode))
     else if (code !== 0) reject(readError("FETCH"))
