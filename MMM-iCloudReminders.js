@@ -1,73 +1,66 @@
-/*
- * SPDX-License-Identifier: GPL-3.0-or-later
- * Copyright (c) 2024 Dennis Rosenbaum (original MMM-Template)
- * Copyright (c) 2026 Scott Walsh (modifications)
- * Modified 2026-11-26: licensing notices and module name.
- * Original MIT licence: LICENSES/MIT-Template.txt
- * GPLv3 licence: LICENSE
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 Module.register("MMM-iCloudReminders", {
-
   defaults: {
-    exampleContent: ""
+    account: null,
+    lists: null,
   },
 
-  /**
-   * Apply the default styles.
-   */
   getStyles() {
-    return ["template.css"]
+    return ["MMM-iCloudReminders.css"]
   },
 
-  /**
-   * Pseudo-constructor for our module. Initialize stuff here.
-   */
   start() {
-    this.templateContent = this.config.exampleContent
-
-    // set timeout for next random text
-    setInterval(() => this.addRandomText(), 3000)
-  },
-
-  /**
-   * Handle notifications received by the node helper.
-   * So we can communicate between the node helper and the module.
-   *
-   * @param {string} notification - The notification identifier.
-   * @param {any} payload - The payload data`returned by the node helper.
-   */
-  socketNotificationReceived: function (notification, payload) {
-    if (notification === "EXAMPLE_NOTIFICATION") {
-      this.templateContent = `${this.config.exampleContent} ${payload.text}`
-      this.updateDom()
+    const { account, lists } = this.config
+    const selectors = Array.isArray(lists) ? lists : [lists]
+    this.groups = null
+    this.error = null
+    this.pendingRequestId = null
+    if (typeof account !== "string" || !account.trim() || selectors.length !== 1
+      || typeof selectors[0] !== "string" || !selectors[0].startsWith("List/") || selectors[0].length <= 5) {
+      this.error = { code: "CONFIG", message: "Set an account alias and one full list ID." }
+      return
     }
+
+    // getRandomValues also works on mirrors served over plain HTTP.
+    this.pendingRequestId = crypto.getRandomValues(new Uint32Array(4)).join("-")
+    this.sendSocketNotification("ICLOUD_REMINDERS_REFRESH", {
+      instanceId: this.identifier, requestId: this.pendingRequestId, account, lists: selectors,
+    })
   },
 
-  /**
-   * Render the page we're on.
-   */
+  socketNotificationReceived(notification, payload) {
+    if (!this.pendingRequestId || payload?.instanceId !== this.identifier || payload.requestId !== this.pendingRequestId) return
+    if (notification === "ICLOUD_REMINDERS_RESULT") {
+      this.groups = payload.groups
+      this.error = null
+    } else if (notification === "ICLOUD_REMINDERS_ERROR") {
+      this.error = { code: payload.code, message: payload.message }
+    } else {
+      return
+    }
+    this.pendingRequestId = null
+    this.updateDom()
+  },
+
   getDom() {
     const wrapper = document.createElement("div")
-    wrapper.innerHTML = `<b>Title</b><br />${this.templateContent}`
-
+    if (this.error) {
+      wrapper.textContent = this.error.code + ": " + this.error.message
+    } else if (this.groups === null) {
+      wrapper.textContent = "Loading reminders…"
+    } else if (this.groups.length === 0) {
+      wrapper.textContent = "No incomplete reminders."
+    } else {
+      for (const group of this.groups) {
+        for (const row of group.rows) {
+          const title = document.createElement("div")
+          title.className = "reminder-title"
+          title.textContent = row.title
+          wrapper.appendChild(title)
+        }
+      }
+    }
     return wrapper
   },
-
-  addRandomText() {
-    this.sendSocketNotification("GET_RANDOM_TEXT", { amountCharacters: 15 })
-  },
-
-  /**
-   * This is the place to receive notifications from other modules or the system.
-   *
-   * @param {string} notification The notification ID, it is preferred that it prefixes your module name
-   * @param {number} payload the payload type.
-   */
-  notificationReceived(notification, payload) {
-    if (notification === "TEMPLATE_RANDOM_TEXT") {
-      this.templateContent = `${this.config.exampleContent} ${payload}`
-      this.updateDom()
-    }
-  }
 })

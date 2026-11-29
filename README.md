@@ -1,8 +1,8 @@
 # MMM-iCloudReminders
 
-MMM-iCloudReminders is a [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) module in development. The current starter displays configurable example text and requests random text from its Node helper every three seconds.
+MMM-iCloudReminders is a read-only [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) display. Each instance shows incomplete reminders from its configured iCloud list at startup. Add, edit or complete reminders in Apple Reminders with iCloud sync enabled.
 
-The planned integration will use PyiCloud to display incomplete reminders from lists you manage in Apple Reminders with iCloud sync enabled.
+Use the mirror only with trusted clients. MagicMirror² broadcasts the selected reminder text to every connected client using this module. Each instance uses the request identifiers to display its own results.
 
 ## Documentation
 
@@ -11,10 +11,6 @@ The planned integration will use PyiCloud to display incomplete reminders from l
 - [Architecture](docs/architecture.md) explains how the browser, Node helper and Python adapter share the work.
 - [Architectural decisions](docs/architectural-decisions.md) record why the main technical choices were made.
 - [Design](docs/design.md) details the planned implementation, including account setup, refresh messages and rendering.
-
-## Screenshot
-
-![Starter module displaying example text](./example_1.png)
 
 ## Installation
 
@@ -41,7 +37,7 @@ python3 -c "from importlib.metadata import version; print(version('pyicloud'))"
 
 The last command should print `2026.11.2`. For the following commands use a shell as the mirror service user, inside the service container if applicable. Choose a private directory that the service user owns. Reuse that directory on renewal and after a restart.
 
-**First sign-in and renewal.** Before using the CLI on a running mirror, stop reminder polling for the account and wait for its active adapter process to exit. The starter does not poll iCloud. Replace the example account and directory below with yours. For first sign-in, or when the session expires, run `auth login` and complete any password or Apple verification prompts in your terminal.
+**First sign-in and renewal.** Before using the CLI on a running mirror, stop reminder polling for the account and wait for its active adapter process to exit. Replace the example account and directory below with yours. For first sign-in, or when the session expires, run `auth login` and complete any password or Apple verification prompts in your terminal.
 
 ```sh
 apple_id='owner@example.com'
@@ -96,23 +92,15 @@ Add the module to the `modules` array in MagicMirror²’s `config/config.js`, t
 
 ### Example configuration
 
-The starter runs with this entry.
+Replace the example ID with the full ID from the CLI listing. To display a second list, add another module entry with its ID.
 
 ```js
 {
   module: "MMM-iCloudReminders",
-  position: "lower_third",
-},
-```
-
-Set `exampleContent` to customise the text.
-
-```js
-{
-  module: "MMM-iCloudReminders",
-  position: "lower_third",
+  position: "top_left",
   config: {
-    exampleContent: "Welcome world",
+    account: "home",
+    lists: "List/00000000-0000-0000-0000-000000000001",
   },
 },
 ```
@@ -121,11 +109,8 @@ Set `exampleContent` to customise the text.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `exampleContent` | String | `""` | Text shown at startup and prepended to subsequent updates. |
-
-## Sending notifications to the module
-
-Another MagicMirror² module can send `TEMPLATE_RANDOM_TEXT` with a text payload to update the starter display. The starter prepends `exampleContent` and displays the result until the next update. See the [MagicMirror² module notification guide](https://github.com/MagicMirrorOrg/MagicMirror-Documentation/blob/master/module-development/core-module-file.md#thissendnotificationnotification-payload).
+| `account` | String | Required | Non-empty account alias from the host account map. |
+| `lists` | String or single-element array | Required | One full iCloud list ID, including `List/`. |
 
 ## Developer commands
 
@@ -139,4 +124,4 @@ Added and modified code is licensed under the [GNU General Public License v3.0 o
 
 ## Changelog
 
-See the [changelog](CHANGELOG.md), which still contains the starter template entries.
+See the [changelog](CHANGELOG.md) for module changes.

@@ -84,10 +84,23 @@ module.exports = NodeHelper.create({
   },
 
   async socketNotificationReceived(notification, payload) {
-    if (notification === "GET_RANDOM_TEXT") {
-      const amountCharacters = payload.amountCharacters || 10
-      const randomText = Array.from({ length: amountCharacters }, () => String.fromCharCode(Math.floor(Math.random() * 26) + 97)).join("")
-      this.sendSocketNotification("EXAMPLE_NOTIFICATION", { text: randomText })
+    if (notification !== "ICLOUD_REMINDERS_REFRESH" || typeof payload?.instanceId !== "string"
+      || typeof payload.requestId !== "string") return
+
+    const { instanceId, requestId } = payload
+    let data
+    try {
+      data = await this.readLists(payload)
+    } catch (cause) {
+      const { code, message } = readError(cause.code)
+      this.sendSocketNotification("ICLOUD_REMINDERS_ERROR", { instanceId, requestId, code, message })
+      return
     }
+
+    const rows = data.batches[0].reminders
+      .filter(row => !row.completed && !row.deleted)
+      .map(row => ({ title: row.title }))
+    const groups = rows.length ? [{ listTitle: data.lists[0].title, rows }] : []
+    this.sendSocketNotification("ICLOUD_REMINDERS_RESULT", { instanceId, requestId, listCount: 1, groups })
   },
 })

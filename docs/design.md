@@ -1,18 +1,15 @@
 # MMM-iCloudReminders design
 
-## From the starter to the module
+## Module responsibilities
 
 Each browser instance requests the lists it displays. The shared helper answers with a complete selection or an error. People add or complete reminders in Apple Reminders. Their changes reach the mirror on the next successful refresh. [Architecture](architecture.md) · [System context](system-context.md) · [FR-001](requirements.md#fr-001--read-only-display)
 
-| File | Implementation change |
+| File | Responsibility |
 | --- | --- |
-| [MMM-iCloudReminders.js](../MMM-iCloudReminders.js) | Replace `exampleContent`, the three-second timer and the random-text handlers with instance configuration, refresh state and DOM rendering. Retire the `TEMPLATE_RANDOM_TEXT` notification. |
-| [node_helper.js](../node_helper.js) | Replace `GET_RANDOM_TEXT`, `EXAMPLE_NOTIFICATION` and random text generation with the adapter exchange, list resolution and row selection. |
-| `icloud_reminders.py` and `requirements.txt` | Add the adapter beside the helper. Pin `pyicloud[cli]==2026.11.2` for the library and setup commands. |
-| `template.css` | Rename to `MMM-iCloudReminders.css`, load that name in `getStyles()` and replace the purple starter rule with the field styles below. |
-| `example_1.png` | Delete the starter screenshot and remove its Screenshot section from `README.md` when the reminders view replaces the example display. |
-| [README.md](../README.md) and [package.json](../package.json) | Replace template metadata, configuration examples and notification instructions. Keep installation, account setup and list discovery in the README. Preserve the [original MIT notice](../LICENSES/MIT-Template.txt) and license added or modified code under [GPLv3 or later](../LICENSE). |
-| [CHANGELOG.md](../CHANGELOG.md) | Remove the sample releases and record the actual module changes. |
+| [MMM-iCloudReminders.js](../MMM-iCloudReminders.js) | Validate instance settings, request a refresh and render the matching reply. |
+| [node_helper.js](../node_helper.js) and [adapter-exchange.js](../adapter-exchange.js) | Queue reads, select the iCloud route and return the display rows or a public error. |
+| [icloud_reminders.py](../icloud_reminders.py) and [requirements.txt](../requirements.txt) | Use the pinned PyiCloud client to discover lists and fetch their reminders. |
+| [MMM-iCloudReminders.css](../MMM-iCloudReminders.css) | Style reminder fields within the module. |
 
 ## Account setup
 
@@ -191,9 +188,7 @@ On the black mirror background the title is bold white 15 px Roboto Condensed on
 
 ## Appendix A — Configuration changes
 
-**Removed.** `exampleContent` is the starter’s only module option. Its string value supplies the initial text and prefixes subsequent random text. The code default is `""`. The option retires with the demo and has no replacement. [Starter defaults](../MMM-iCloudReminders.js)
-
-**Added.** Every key in this table is new and belongs in the module’s `config` object. MagicMirror² owns the outer `module` and `position` keys. [Accounts and lists](requirements.md#accounts-and-lists) · [Which reminders appear](requirements.md#which-reminders-appear) · [Layout and appearance](requirements.md#layout-and-appearance)
+Every key in this table belongs in the module’s `config` object. MagicMirror² owns the outer `module` and `position` keys. [Accounts and lists](requirements.md#accounts-and-lists) · [Which reminders appear](requirements.md#which-reminders-appear) · [Layout and appearance](requirements.md#layout-and-appearance)
 
 | New option | Purpose and accepted values | Default |
 | --- | --- | --- |

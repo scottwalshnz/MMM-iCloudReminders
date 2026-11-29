@@ -3,8 +3,7 @@
 ## Project scope
 
 - Work on `devl` unless the user specifies another branch.
-- The MagicMirror² starter displays `exampleContent`, requests random text from `node_helper.js` over a socket notification and refreshes the display when the helper replies.
-- The planned module will display incomplete reminders retrieved through PyiCloud. Users manage the list in Apple Reminders with iCloud sync enabled.
+- Each MagicMirror² instance displays incomplete reminders from its configured iCloud list. Users manage reminders in Apple Reminders with iCloud sync enabled.
 
 ## Implementation
 
