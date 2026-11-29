@@ -58,6 +58,29 @@ icloud auth login --username "$apple_id" --session-dir "$session_dir"
 icloud reminders lists --username "$apple_id" --session-dir "$session_dir" --format json
 ```
 
+### Bind the saved account to an alias
+
+Create a private JSON file outside the MagicMirror² web root. Use a short alias for each account. Set `appleId` to the account used for sign-in and `cookieDirectory` to the absolute session path seen by the service. Each alias needs a distinct persistent directory, including after symlinks are resolved.
+
+```json
+{
+  "home": {
+    "appleId": "owner@example.com",
+    "cookieDirectory": "/var/lib/pyicloud"
+  }
+}
+```
+
+Give the service user ownership, set the file to mode `0600` and its containing directory and each session directory to `0700`. In the service environment, set `ICLOUD_REMINDERS_ACCOUNTS_FILE` to the file's absolute path. For Docker Compose, for example, add these entries under the mirror service and recreate the container. Replace the host paths with your private paths and reuse any existing session mount.
+
+```yaml
+environment:
+  ICLOUD_REMINDERS_ACCOUNTS_FILE: /run/reminders/accounts.json
+volumes:
+  - /srv/mirror/private/accounts.json:/run/reminders/accounts.json:ro
+  - /srv/mirror/session:/var/lib/pyicloud
+```
+
 ### Update
 
 Pull the latest changes from the branch your checkout tracks, then restart MagicMirror².
