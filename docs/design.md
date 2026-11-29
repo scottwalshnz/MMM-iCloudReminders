@@ -1,0 +1,207 @@
+# MMM-iCloudReminders design
+
+## From the starter to the module
+
+Each browser instance requests the lists it displays. The shared helper answers with a complete selection or an error. People add or complete reminders in Apple Reminders. Their changes reach the mirror on the next successful refresh. [Architecture](architecture.md) · [System context](system-context.md) · [FR-001](requirements.md#fr-001--read-only-display)
+
+| File | Implementation change |
+| --- | --- |
+| [MMM-iCloudReminders.js](../MMM-iCloudReminders.js) | Replace `exampleContent`, the three-second timer and the random-text handlers with instance configuration, refresh state and DOM rendering. Retire the `TEMPLATE_RANDOM_TEXT` notification. |
+| [node_helper.js](../node_helper.js) | Replace `GET_RANDOM_TEXT`, `EXAMPLE_NOTIFICATION` and random text generation with the adapter exchange, list resolution and row selection. |
+| `icloud_reminders.py` and `requirements.txt` | Add the adapter beside the helper. Pin `pyicloud[cli]==2026.11.2` for the library and setup commands. |
+| `template.css` | Rename to `MMM-iCloudReminders.css`, load that name in `getStyles()` and replace the purple starter rule with the field styles below. |
+| `example_1.png` | Delete the starter screenshot and remove its Screenshot section from `README.md` when the reminders view replaces the example display. |
+| [README.md](../README.md) and [package.json](../package.json) | Replace template metadata, configuration examples and notification instructions. Keep installation, account setup and list discovery in the README. Preserve the [original MIT notice](../LICENSES/MIT-Template.txt) and license added or modified code under [GPLv3 or later](../LICENSE). |
+| [CHANGELOG.md](../CHANGELOG.md) | Remove the sample releases and record the actual module changes. |
+
+## Account setup
+
+The mirror service runs `python3` from a Python 3.10 or later environment containing `pyicloud[cli]==2026.11.2`. `ICLOUD_REMINDERS_ACCOUNTS_FILE` points to a JSON file outside the web root. Each account has a public alias and its own persistent session directory. Only the mirror service user needs access to the file and directories. [PyiCloud release](https://pypi.org/project/pyicloud/2026.11.2/) · [FR-002](requirements.md#fr-002--independent-instances) · [AD-INT-002](architectural-decisions.md#ad-int-002--call-python-from-the-node-helper)
+
+```json
+{
+  "home": {"appleId": "owner@example.com", "cookieDirectory": "/var/lib/mirror/reminders/home"}
+}
+```
+
+The CLI and adapter take turns owning a session directory. For first sign-in or renewal, run the following as the service user. On a running mirror, stop the helper and wait for its adapter to finish before using the CLI. Resume polling after the CLI exits. If two aliases point to the same resolved directory, a request for either reports `CONFIG` before Python opens it. [Session ownership](https://github.com/timlaing/pyicloud/blob/2026.11.2/docs/guides/compatibility.md#saved-state-permissions-and-ownership)
+
+```sh
+reminders_dir=/var/lib/mirror/reminders/home
+icloud auth login --username owner@example.com --session-dir "$reminders_dir"
+icloud reminders lists --username owner@example.com --session-dir "$reminders_dir" --format json
+```
+
+Complete any Apple challenge during login. Suppose the list output shows two entries titled `Home`, one with `scope: "private"` and `id: "List/A"`, the other with `scope: "shared"` and `id: "List/B"`. Set `config: { account: "home", lists: "List/B" }` to display the shared list. Use the full ID from the actual output. [NFR-003](requirements.md#nfr-003--installation-and-configuration-guidance) · [AD-DEP-001](architectural-decisions.md#ad-dep-001--pin-pyicloud-to-2026112) · [PyiCloud CLI guide](https://github.com/timlaing/pyicloud/blob/2026.11.2/docs/guides/cli.md)
+
+## Instance lifecycle and socket messages
+
+`start()` validates the [options](#appendix-a--configuration-changes). Invalid settings produce a local `CONFIG` error. A valid instance uses `this.identifier` as its `instanceId`, waits `initialDelayMs` before its first tick, then ticks every `refreshIntervalMs`, including while hidden. A tick sends a request only when none is pending. `getDom()` reads the instance’s last complete result and current error. [FR-004](requirements.md#fr-004--fetch-timing) · [MagicMirror² module guide](https://docs.magicmirror.builders/module-development/core-module-file.html)
+
+Every socket message carries `instanceId` and `requestId` as strings. The request ID is fresh across reloads and browser clients. The helper validates selection options and broadcasts replies. A browser accepts a reply only while both IDs match its pending request. A terminal result, error or browser timeout clears the pending ID and watchdog before `updateDom()`. A late reply then has no effect. [AD-RUN-001](architectural-decisions.md#ad-run-001--route-each-refresh-by-instance-id) · [MagicMirror² helper guide](https://docs.magicmirror.builders/module-development/node-helper.html)
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Ready
+    Ready --> Pending: tick sends request
+    Pending --> Pending: QUEUED extends wait once
+    Pending --> Ready: RESULT, ERROR or timeout
+```
+
+| Notification | Direction | Fields besides `instanceId` and `requestId` |
+| --- | --- | --- |
+| `ICLOUD_REMINDERS_REFRESH` | Browser → helper | `account`, `lists` (normalised to an array), `showCompleted`, `sortOrder`, `maxReminders`. |
+| `ICLOUD_REMINDERS_QUEUED` | Helper → browsers | `waitMs`, a positive integer. Sent immediately when this job has to wait for the account. It changes only the watchdog. |
+| `ICLOUD_REMINDERS_RESULT` | Helper → browsers | `listCount` (number of distinct lists selected), `groups` (ordered array of `{listTitle, rows}`, one per resolved list with rows). Two groups may share a title. |
+| `ICLOUD_REMINDERS_ERROR` | Helper → browsers | `code`, `message`. The helper assigns a short display message for `CONFIG`, `AUTH`, `LIST`, `FETCH`, `DATA` or `TIMEOUT`. |
+
+`rows` is in final display order. Each row contains `title` (string), `notes` and `url` (string or `null`), `dueDate` (`YYYY-MM-DD` or `null`), `dueTime` (`HH:mm` or `null`), `depth` (0, 1 or 2) and `completed` (boolean). For example, one selected child can be the entire reply payload.
+
+```json
+{
+  "instanceId": "module_3_MMM-iCloudReminders", "requestId": "r17", "listCount": 2,
+  "groups": [{"listTitle": "Garden", "rows": [
+    {"title": "Water seedlings", "notes": null, "url": null, "dueDate": "2026-12-02",
+     "dueTime": null, "depth": 1, "completed": false}
+  ]}]
+}
+```
+
+The helper runs jobs in arrival order per account alias. A repeated `(instanceId, requestId)` already queued or running uses the existing job. Each job gets 90 seconds **from the time it starts**. At expiry the helper emits `TIMEOUT` once, asks the child to terminate and forces termination if it is still running five seconds later. The next job starts after the child’s `close` event. On shutdown the helper stops accepting work, clears its queues and terminates its active children. Different accounts can run concurrently.
+
+The browser initially allows 100 seconds for a reply. If there are `n` jobs ahead of this request, including the running job, the helper sends `QUEUED` with `waitMs = (n + 1) * 95000 + 5000`. This allows 90 seconds of execution and five seconds of cleanup per job, plus five seconds for delivery. The browser rearms its watchdog only on the first matching `QUEUED`. For example, two same-account reads taking 60 seconds each can both succeed at about 60 and 120 seconds. The second browser allows 195 seconds. Loss of a request or reply still leads to a timeout and a retry on the next scheduled tick.
+
+| Event | Visible state on the matching instance |
+| --- | --- |
+| Before the first result | A loading message appears. Invalid configuration shows its error. |
+| Successful refresh | Replace the entire result and clear the error and stale indication. `groups: []` clears all rows and headings. |
+| Failure before any success | Show the error alone. |
+| Failure after a success | Keep the previous complete result, show the error and mark that result stale, even if it was empty. A retry leaves that state on screen until success. |
+
+Instance A selects `Home` and `Garden` in date order with a limit of one and the default heading setting. All reminders are incomplete. Only the child “Water seedlings” has a due date. The result above shows the `Garden` heading and that child indented one level. If `Home` fails on the next refresh, A keeps the child and shows both error and stale indicators. When both lists next load with no eligible rows, `listCount: 2, groups: []` clears the heading, child and both indicators. Instance B ignores A’s messages and keeps its own display. [FR-006](requirements.md#fr-006--reminder-hierarchy) · [FR-013](requirements.md#fr-013--refresh-results) · [FR-014](requirements.md#fr-014--refresh-failure-and-recovery)
+
+## Helper and Python exchange
+
+The helper spawns `python3` with the module-relative adapter path as an argument. One child handles both operations for one refresh and retains the discovered PyiCloud models between them. Each stdin or stdout message is one UTF-8 JSON object ending in a newline and carries `instanceId`, `requestId` and `op`. Python flushes each reply. The helper reads complete lines across stdout chunks and drains stderr independently, so a split Unicode character or a diagnostic message cannot corrupt the exchange. [AD-INT-001](architectural-decisions.md#ad-int-001--read-icloud-lists-through-pyicloud) · [AD-INT-002](architectural-decisions.md#ad-int-002--call-python-from-the-node-helper)
+
+```mermaid
+sequenceDiagram
+    participant B as Browser instance
+    participant H as Shared helper
+    participant P as Python adapter
+    B->>H: ICLOUD_REMINDERS_REFRESH
+    opt Earlier job for this account
+        H-->>B: ICLOUD_REMINDERS_QUEUED
+    end
+    H->>P: discover(account)
+    P-->>H: lists in discovery order
+    H->>H: Resolve selectors and deduplicate routes
+    H->>P: fetch(refs)
+    alt All selected lists load
+        P-->>H: batches for all refs
+        H-->>B: ICLOUD_REMINDERS_RESULT
+    else A read fails
+        P-->>H: error code
+        H-->>B: ICLOUD_REMINDERS_ERROR
+    end
+```
+
+| `op` | Request fields | Successful reply fields |
+| --- | --- | --- |
+| `discover` | `account` | `ok: true`, `lists` in discovery order. Each descriptor contains `ref` and `title`. |
+| `fetch` | `refs`, the ordered array of resolved list references | `ok: true`, `batches`, exactly one per requested reference. Each batch contains `ref`, `reminderIds` and `reminders`. |
+
+A `ref` contains `id` (full `List/…`), `scope` (`private` or `shared`), `zoneName` (string) and `zoneOwner` (string or `null`). Compare the four values within the account. The same key identifies the discovered model, its returned batch and its display group, including when two lists share a title. Replies echo the three message identifiers. Failure replies contain `ok: false` and a `code`.
+
+The helper closes stdin after sending `fetch`, or immediately if it cannot resolve a selector. The adapter finishes any complete command already read and exits on end of input. Success requires one valid final reply, a one-to-one match between requested references and returned batches, and the child’s `close` event with code zero. Node can still deliver stdout after `exit`. A failed read or unexpected exit discards the partial result. A malformed or extra frame stops the child. The helper sends just one terminal notification even if an error, timeout and `close` arrive in succession. [Node child-process events](https://nodejs.org/api/child_process.html#event-close)
+
+For `discover`, Python resolves the alias, opens `PyiCloudService(apple_id=appleId, cookie_directory=cookieDirectory, authenticate=False)` and calls `get_auth_status()`. An explicit sign-in challenge or credential rejection yields `AUTH`. An inconclusive `authenticated: false` yields `FETCH` with the message “Check the iCloud connection and saved session.” The pinned probe can return that status after a connection failure. The next scheduled tick retries. [PyiCloud session check](https://github.com/timlaing/pyicloud/blob/2026.11.2/pyicloud/base.py#L530-L561) · [PyiCloud connection errors](https://github.com/timlaing/pyicloud/blob/2026.11.2/pyicloud/exceptions.py#L60-L70)
+
+With an authenticated session requiring neither two-step nor two-factor verification, Python binds `service = api.reminders` once. The property checks web-access consent on each access. Python consumes `service.lists()` in full, skips deleted lists and folders (`is_group`), and retains each list model by `ref`. PyiCloud can skip an unavailable shared zone, so selection uses the returned lists in discovery order. [FR-003](requirements.md#fr-003--list-selection) · [AD-DATA-001](architectural-decisions.md#ad-data-001--resolve-selectors-to-a-specific-icloud-list) · [PyiCloud service accessor](https://github.com/timlaing/pyicloud/blob/2026.11.2/pyicloud/base.py#L1747-L1764)
+
+```mermaid
+flowchart LR
+    S{"Starts with List/?"} -->|Yes| I["Match full ID<br/>across routes"]
+    S -->|No| T["Find first exact title"]
+    I -->|One route| K["Keep first use of full route<br/>in configured order"]
+    T -->|Match| K
+    I -->|Zero or ambiguous| E["LIST error"]
+    T -->|No match| E
+```
+
+For `fetch`, Python calls `service.list_reminders(model, include_completed=True)` for each resolved model. Including completed records preserves ancestors when completed rows are hidden. PyiCloud follows continuation pages. Its `results_limit` controls page size. The helper applies the display limit after all reads. [Scoped list read](https://github.com/timlaing/pyicloud/blob/2026.11.2/pyicloud/services/reminders/service.py#L542-L579) · [Pagination](https://github.com/timlaing/pyicloud/blob/2026.11.2/pyicloud/services/reminders/_reads.py#L438-L475)
+
+Each batch carries the list’s `reminder_ids` in `reminderIds`. Normalise these IDs, reminder IDs and parent links to `Reminder/…` within that batch. Each reminder has the following wire fields. [Pinned models](https://github.com/timlaing/pyicloud/blob/2026.11.2/pyicloud/services/reminders/models/domain.py) · [Record mapping](https://github.com/timlaing/pyicloud/blob/2026.11.2/pyicloud/services/reminders/_mappers.py)
+
+| Fields | Source and representation |
+| --- | --- |
+| `id`, `parentId` | The reminder’s `id` and `parent_reminder_id`. A root has `parentId: null`. |
+| `title`, `notes` | `title` is a string. `desc` supplies notes, or `null` when empty. |
+| `url` | Match non-empty URL attachments by their own `reminder_id`. Prefer the first match listed in `attachment_ids`, qualifying raw IDs with `Attachment/`. If none is listed, use the matching URL attachment with the lowest full ID. With no match, send `null`. [Upstream scoped attachment example](https://github.com/timlaing/pyicloud/blob/2026.11.2/tests/services/test_reminders_cloudkit.py#L3107-L3165) |
+| `completed`, `deleted` | Boolean values from the reminder model. |
+| `dueAt`, `allDay`, `timeZone` | ISO UTC timestamp from `due_date`, boolean `all_day`, and `time_zone`. An absent date or zone is `null`. |
+
+The helper maps failures to fixed public messages. `CONFIG` covers invalid settings or bindings, `LIST` covers unmatched or ambiguous selectors, `DATA` covers invalid frames or inconsistent records, and `FETCH` covers service or process failures. `AUTH` calls for sign-in on the host. `TIMEOUT` means the execution deadline or browser watchdog expired. Diagnostics use the request IDs, operation and category. Reminder text, session contents and raw exceptions stay out of public errors.
+
+## From list records to display rows
+
+1. **Establish depth.** For each list, index all fetched records by ID before filtering. Follow parent links from each candidate, including links through hidden ancestors. Roots have depth 0. A missing parent or cycle that prevents establishing an eligible row’s depth yields `DATA`. Exclude deleted rows, depths above 2 and, when `showCompleted` is false, completed rows. [FR-005](requirements.md#fr-005--completed-reminders) · [FR-006](requirements.md#fr-006--reminder-hierarchy)
+2. **Rank candidates.** `manual` visits lists in configured order and eligible IDs in each list’s `reminderIds` order. Use the first occurrence of each ID and skip entries with no eligible row. If an eligible ID lacks a rank, return `DATA` in manual mode. `title` compares all candidates alphabetically with the helper’s `Intl.Collator()` using the host locale. `date` orders dated candidates by their effective due instant and puts undated ones last. Break title/date ties by configured list position, first position in `reminderIds` (missing last), then canonical reminder ID. [FR-007](requirements.md#fr-007--sort-order) · [AD-DATA-002](architectural-decisions.md#ad-data-002--use-the-lists-id-sequence-for-manual-order)
+3. **Apply one limit.** Take at most `maxReminders` from this ranked sequence across all selected lists. Parents, children and grandchildren each consume one place. When a reminder drops out on a later refresh, the next eligible one can enter. [FR-008](requirements.md#fr-008--display-limit) · [AD-DATA-003](architectural-decisions.md#ad-data-003--apply-one-limit-before-grouping-rows)
+4. **Lay out that selection.** Group by list in configured order. Within each group attach each selected row to its nearest selected ancestor, or make it a group root if it has none. Emit parents before their children, visiting roots and siblings in rank order. Carry original `depth` even when the parent misses the cut. Emit only selected rows. [FR-006](requirements.md#fr-006--reminder-hierarchy) · [FR-009](requirements.md#fr-009--list-headings)
+
+The helper maps `dueAt`, `allDay` and `timeZone` before sorting. Floating values take their calendar and clock fields from the encoded UTC components and use the mirror host’s zone for ranking. Timed midnight yields `dueTime` of `00:00`. All display clients use the host’s resulting `dueDate` and `dueTime` strings, including a browser in another time zone. Hiding a field affects only rendering. [FR-010](requirements.md#fr-010--reminder-fields) · [PyiCloud date semantics](https://github.com/timlaing/pyicloud/blob/2026.11.2/docs/services/reminders.md?plain=1#L261-L269)
+
+```mermaid
+flowchart LR
+    V{"Due value"} -->|Absent| N["Sort last<br/>Both fields null"]
+    V -->|All day| A["Floating day<br/>at mirror midnight"]
+    V -->|Timed, no zone| F["Floating date and time<br/>on mirror clock"]
+    V -->|Timed, with zone| Z["Convert instant<br/>to mirror zone"]
+    A -->|Date only| R["Rank by instant<br/>and format fields"]
+    F -->|Date and time| R
+    Z -->|Date and time| R
+```
+
+Manual order is verified for tested incomplete top-level rows. Check a reordered pair of nested siblings and a completed row against `reminder_ids` on a test list. Also compare an all-day item and a floating timed item near a day boundary on a mirror outside UTC against Apple Reminders. The model fields establish the encoding available to the adapter. These device checks establish how Apple populates them. [AD-DATA-002](architectural-decisions.md#ad-data-002--use-the-lists-id-sequence-for-manual-order)
+
+## Mirror display
+
+`getDom()` creates elements and assigns reminder, list and status strings with `textContent`. Always render the title. Render each optional field only when its own setting is enabled and it has a value. A URL displays as read-only text. A non-empty group gets a heading when `showListTitles` is `true`, or when it is `"auto"` and `listCount` is at least two. The count includes configured distinct lists that contribute no selected row. [FR-009](requirements.md#fr-009--list-headings) · [FR-010](requirements.md#fr-010--reminder-fields)
+
+```mermaid
+flowchart LR
+    G["Instance grid"] --> H[".list-title<br/>spans both columns"]
+    G --> R["Reminder row<br/>.is-completed when set"]
+    R --> T["Column 1<br/>.reminder-title<br/>.reminder-notes<br/>.reminder-url"]
+    R --> D["Column 2<br/>.due-date and .due-time"]
+```
+
+Scope styles under `.MMM-iCloudReminders`. Set the grid to the configured `width`, `max-width: 100%` and `grid-template-columns: minmax(0, 1fr) max-content`. Group and row wrappers use `display: contents`. Explicitly place each text cell in column 1, including on undated rows. Set `min-width: 0` and indent by `depth` times `--reminder-indent` (default `1em`). Column 2 aligns right and collapses when empty. The title uses `overflow: hidden`, `white-space: nowrap` and `text-overflow: ellipsis`. Notes and URL each occupy their own line, with either the same ellipsis rule or `white-space: normal` and `overflow-wrap: anywhere` when wrapping is enabled. [FR-011](requirements.md#fr-011--display-width-and-title-truncation) · [FR-012](requirements.md#fr-012--notes-and-url-wrapping) · [AD-UI-001](architectural-decisions.md#ad-ui-001--give-the-date-and-time-a-content-sized-column)
+
+On the black mirror background the title is bold white 15 px Roboto Condensed on a 20 px line. Dates and times use regular `#999`. Notes and URLs use smaller grey text. A larger white list heading has a small gap above it. `.is-completed .reminder-title` has a line through it. An error and a visible stale label accompany retained rows. [NFR-001](requirements.md#nfr-001--default-appearance) · [NFR-002](requirements.md#nfr-002--css-customisation) · [FR-005](requirements.md#fr-005--completed-reminders)
+
+## Appendix A — Configuration changes
+
+**Removed.** `exampleContent` is the starter’s only module option. Its string value supplies the initial text and prefixes subsequent random text. The code default is `""`. The option retires with the demo and has no replacement. [Starter defaults](../MMM-iCloudReminders.js)
+
+**Added.** Every key in this table is new and belongs in the module’s `config` object. MagicMirror² owns the outer `module` and `position` keys. [Accounts and lists](requirements.md#accounts-and-lists) · [Which reminders appear](requirements.md#which-reminders-appear) · [Layout and appearance](requirements.md#layout-and-appearance)
+
+| New option | Purpose and accepted values | Default |
+| --- | --- | --- |
+| `account` | Non-empty string naming a host account alias. | Required, no default |
+| `lists` | A non-empty title or full `List/…` ID, or a non-empty array mixing titles and IDs. | Required, no default |
+| `initialDelayMs` | Delay before the first fetch, integer milliseconds from 0 to 2,147,483,647. | `10000` |
+| `refreshIntervalMs` | Time between refresh ticks, integer milliseconds from 1 to 2,147,483,647. | `900000` |
+| `showCompleted` | Include completed reminders, boolean. | `false` |
+| `sortOrder` | Selection order, `"manual"`, `"title"` or `"date"`. | `"manual"` |
+| `maxReminders` | Limit across all selected lists, non-negative safe integer. Zero yields an empty display on success. | `10` |
+| `showListTitles` | List headings, `true`, `false` or `"auto"`. Auto shows headings when two or more distinct lists are selected and hides them for one. | `"auto"` |
+| `showNotes` | Display available notes, boolean. | `true` |
+| `showUrl` | Display an available URL, boolean. | `true` |
+| `showDueDate` | Display an available due date, boolean. | `true` |
+| `showDueTime` | Display an available due time, boolean. | `false` |
+| `width` | Display width, a string accepted by CSS `width`. | `"400px"` |
+| `wrapNotes` | Wrap visible notes across lines, boolean. | `false` |
+| `wrapUrl` | Wrap a visible URL, including an unbroken URL, boolean. | `false` |
