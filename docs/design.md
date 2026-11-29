@@ -95,6 +95,11 @@ sequenceDiagram
         H-->>B: ICLOUD_REMINDERS_QUEUED
     end
     H->>P: discover(account)
+    break Discovery fails
+        P-->>H: error code
+        H->>P: Close stdin
+        H-->>B: ICLOUD_REMINDERS_ERROR
+    end
     P-->>H: lists in discovery order
     H->>H: Resolve selectors and deduplicate routes
     H->>P: fetch(refs)
@@ -114,7 +119,9 @@ sequenceDiagram
 
 A `ref` contains `id` (full `List/…`), `scope` (`private` or `shared`), `zoneName` (string) and `zoneOwner` (string or `null`). Compare the four values within the account. The same key identifies the discovered model, its returned batch and its display group, including when two lists share a title. Replies echo the three message identifiers. Failure replies contain `ok: false` and a `code`.
 
-The helper closes stdin after sending `fetch`, or immediately if it cannot resolve a selector. The adapter finishes any complete command already read and exits on end of input. Success requires one valid final reply, a one-to-one match between requested references and returned batches, and the child’s `close` event with code zero. Node can still deliver stdout after `exit`. A failed read or unexpected exit discards the partial result. A malformed or extra frame stops the child. The helper sends just one terminal notification even if an error, timeout and `close` arrive in succession. [Node child-process events](https://nodejs.org/api/child_process.html#event-close)
+If `discover` returns `ok: false`, the helper skips `fetch`, closes the child’s stdin and sends one `ICLOUD_REMINDERS_ERROR` with the adapter’s error code and the corresponding public message. It waits for the child’s `close` event before starting the next job for that account. On successful discovery, the helper closes stdin after sending `fetch` or as soon as it finds a selector it cannot resolve.
+
+The adapter finishes any complete command already read and exits on end of input. Success requires one valid final reply, a one-to-one match between requested references and returned batches, and the child’s `close` event with code zero. Node can still deliver stdout after `exit`. A failed read or unexpected exit discards the partial result. A malformed or extra frame stops the child. The helper sends just one terminal notification even if an error, timeout and `close` arrive in succession. [Node child-process events](https://nodejs.org/api/child_process.html#event-close)
 
 For `discover`, Python resolves the alias, opens `PyiCloudService(apple_id=appleId, cookie_directory=cookieDirectory, authenticate=False)` and calls `get_auth_status()`. An explicit sign-in challenge or credential rejection yields `AUTH`. An inconclusive `authenticated: false` yields `FETCH` with the message “Check the iCloud connection and saved session.” The pinned probe can return that status after a connection failure. The next scheduled tick retries. [PyiCloud session check](https://github.com/timlaing/pyicloud/blob/2026.11.2/pyicloud/base.py#L530-L561) · [PyiCloud connection errors](https://github.com/timlaing/pyicloud/blob/2026.11.2/pyicloud/exceptions.py#L60-L70)
 

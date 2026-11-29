@@ -22,5 +22,5 @@
 
 ## Design and verification
 
-- Before changing code, read the relevant `design/` notes. Keep decisions and their rationale there in Markdown. Use Mermaid for diagrams, such as the sequence of calls between the browser, helper and PyiCloud. Rely on Git for routine dates and edit history.
+- Before changing code, read the relevant notes in [docs/](docs/). Keep decisions and their rationale there in Markdown. Use Mermaid for diagrams, such as the sequence of calls between the browser, helper and PyiCloud. Rely on Git for routine dates and edit history.
 - Run `node --run lint` for routine code changes. `npm test` runs the same check. Go further only when a specific, material risk warrants it.
