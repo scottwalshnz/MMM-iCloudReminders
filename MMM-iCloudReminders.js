@@ -97,11 +97,24 @@ Module.register("MMM-iCloudReminders", {
   getDom() {
     const wrapper = document.createElement("div")
     if (this.error) {
-      wrapper.textContent = this.error.code + ": " + this.error.message
-    } else if (this.groups === null) {
+      const error = document.createElement("div")
+      error.className = "reminder-error"
+      error.textContent = this.error.code + ": " + this.error.message
+      wrapper.appendChild(error)
+      // An empty array is a complete result. Only null means no read has succeeded.
+      if (this.groups === null) return wrapper
+      const stale = document.createElement("div")
+      stale.className = "reminder-stale"
+      stale.textContent = "Stale"
+      wrapper.appendChild(stale)
+    }
+
+    if (this.groups === null) {
       wrapper.textContent = "Loading reminders…"
     } else if (this.groups.length === 0) {
-      wrapper.textContent = "No incomplete reminders."
+      const empty = document.createElement("div")
+      empty.textContent = "No incomplete reminders."
+      wrapper.appendChild(empty)
     } else {
       for (const group of this.groups) {
         for (const row of group.rows) {

@@ -4,6 +4,8 @@ MMM-iCloudReminders is a read-only [MagicMirror²](https://github.com/MagicMirro
 
 After your edits sync to iCloud, the next successful refresh of all selected lists replaces the displayed reminders. If the instance shows only incomplete reminders, that refresh removes any you completed. The display clears its reminder rows when none remain.
 
+A failed read shows an error. If an earlier refresh succeeded, its rows stay on screen with a **Stale** label until all selected lists refresh successfully. “No incomplete reminders.” by itself means the last read found none. The same message with **Stale** and an error means the last successful read was empty and the current contents are unknown. If the error is **AUTH**, follow the [host sign-in and renewal instructions](#set-up-pyicloud).
+
 Use the mirror only with trusted clients. MagicMirror² broadcasts the selected reminder text to every connected client using this module. Each instance uses the request identifiers to display its own results.
 
 ## Documentation
