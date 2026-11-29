@@ -24,3 +24,7 @@
 
 - Before changing code, read the relevant notes in [docs/](docs/). Keep decisions and their rationale there in Markdown. Use Mermaid for diagrams, such as the sequence of calls between the browser, helper and PyiCloud. Rely on Git for routine dates and edit history.
 - Run `node --run lint` for routine code changes. `npm test` runs the same check. Go further only when a specific, material risk warrants it.
+
+## Commit messages
+
+Use an imperative subject that names the component and the behaviour changed. In a short body, explain why the change matters, describe the implementation detail that makes it work and give the result of the most relevant check actually run. For example, a queue change could use the subject `Hold each account’s queue until its adapter closes`. Its body could explain that stdout can still arrive after exit and report what the two-account check observed. Keep private identifiers, reminder content and host paths out of public commit messages.
