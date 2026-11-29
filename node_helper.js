@@ -8,8 +8,23 @@
  */
 
 const NodeHelper = require("node_helper")
+const { fullId, readError, startRead } = require("./adapter-exchange")
 
 module.exports = NodeHelper.create({
+
+  readLists(request) {
+    if (!request || typeof request.instanceId !== "string" || typeof request.requestId !== "string"
+      || typeof request.account !== "string" || !request.account.trim() || !Array.isArray(request.lists)
+      || request.lists.length !== 1 || !fullId(request.lists[0], "List/")) {
+      return Promise.reject(readError("CONFIG"))
+    }
+
+    // A read can fail before close. The queue still owns the session until close.
+    return new Promise((resolve, reject) => {
+      this.queueRead(request.account, () => startRead(request, resolve, reject))
+        .catch(() => reject(readError("FETCH")))
+    })
+  },
 
   queueRead(account, startChild) {
     this.accountQueues ??= new Map()
