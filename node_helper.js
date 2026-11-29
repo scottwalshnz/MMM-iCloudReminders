@@ -10,6 +10,10 @@
 const NodeHelper = require("node_helper")
 const { fullId, readError, startRead } = require("./adapter-exchange")
 
+function requestKey({ instanceId, requestId }) {
+  return JSON.stringify([instanceId, requestId])
+}
+
 module.exports = NodeHelper.create({
 
   start() {
@@ -35,11 +39,21 @@ module.exports = NodeHelper.create({
       return Promise.reject(readError("CONFIG"))
     }
 
-    // A read can fail before close. The queue still owns the session until close.
-    return new Promise((resolve, reject) => {
-      this.queueRead(request.account, signal => startRead(request, resolve, reject, signal))
-        .catch(() => reject(readError("FETCH")))
-    })
+    const key = requestKey(request)
+    this.pendingReads ??= new Map()
+    const pending = this.pendingReads.get(key)
+    if (pending) return pending
+
+    const { promise, resolve, reject } = Promise.withResolvers()
+    this.pendingReads.set(key, promise)
+    // Keep the pair registered through child close, even after an early error.
+    const release = () => this.pendingReads.delete(key)
+    this.queueRead(request.account, signal => startRead(request, resolve, reject, signal))
+      .then(release, () => {
+        reject(readError("FETCH"))
+        release()
+      })
+    return promise
   },
 
   queueRead(account, startChild) {
@@ -86,6 +100,7 @@ module.exports = NodeHelper.create({
   async socketNotificationReceived(notification, payload) {
     if (notification !== "ICLOUD_REMINDERS_REFRESH" || typeof payload?.instanceId !== "string"
       || typeof payload.requestId !== "string") return
+    if (this.pendingReads?.has(requestKey(payload))) return
 
     const { instanceId, requestId } = payload
     let data
