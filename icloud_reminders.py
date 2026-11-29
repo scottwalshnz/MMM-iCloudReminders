@@ -40,8 +40,18 @@ def account_binding(alias):
 REF_FIELDS = ("id", "scope", "zoneName", "zoneOwner")
 
 
+def reminder_id(value):
+    if not isinstance(value, str):
+        raise ReadError("DATA")
+    raw_id = value.removeprefix("Reminder/")
+    if not raw_id:
+        raise ReadError("DATA")
+    return "Reminder/" + raw_id
+
+
 class ReadSession:
     def __init__(self):
+        self.request_key = None
         self.service = None
         self.models = {}
 
@@ -68,6 +78,40 @@ class ReadSession:
         self.service, self.models = service, models
         return {"lists": lists}
 
+    def fetch(self, refs):
+        if not isinstance(refs, list) or not refs:
+            raise ReadError("DATA")
+        batches = []
+        for ref in refs:
+            if not isinstance(ref, dict) or set(ref) != set(REF_FIELDS):
+                raise ReadError("DATA")
+            if not all(isinstance(ref[field], str) for field in REF_FIELDS[:3]):
+                raise ReadError("DATA")
+            if ref["zoneOwner"] is not None and not isinstance(ref["zoneOwner"], str):
+                raise ReadError("DATA")
+            key = tuple(ref[field] for field in REF_FIELDS)
+            if key not in self.models:
+                raise ReadError("LIST")
+            model = self.models[key]
+            # The pinned client follows continuation pages for this exact zone and model.
+            result = self.service.list_reminders(model, include_completed=True)
+            reminders = [
+                {
+                    "id": reminder_id(row.id),
+                    "parentId": None if row.parent_reminder_id is None else reminder_id(row.parent_reminder_id),
+                    "title": row.title,
+                    "completed": row.completed,
+                    "deleted": row.deleted,
+                }
+                for row in result.reminders
+            ]
+            batches.append({
+                "ref": ref,
+                "reminderIds": [reminder_id(value) for value in model.reminder_ids],
+                "reminders": reminders,
+            })
+        return {"batches": batches}
+
 
 AUTH_ERRORS = (
     RemindersAuthError,
@@ -84,9 +128,15 @@ def reply_for(session, request):
     if not all(isinstance(value, str) for value in header.values()):
         raise ValueError("invalid message identifiers")
     try:
-        if request["op"] != "discover" or session.service is not None:
+        key = (header["instanceId"], header["requestId"])
+        if header["op"] == "discover" and session.service is None:
+            result = session.discover(request.get("account"))
+            session.request_key = key
+        elif header["op"] == "fetch" and session.request_key == key:
+            session.request_key = None
+            result = session.fetch(request.get("refs"))
+        else:
             raise ReadError("DATA")
-        result = session.discover(request.get("account"))
         return {**header, "ok": True, **result}
     except ReadError as error:
         code = str(error)
