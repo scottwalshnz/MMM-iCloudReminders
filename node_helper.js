@@ -11,6 +11,45 @@ const NodeHelper = require("node_helper")
 
 module.exports = NodeHelper.create({
 
+  queueRead(account, startChild) {
+    this.accountQueues ??= new Map()
+    let queue = this.accountQueues.get(account)
+    if (!queue) {
+      queue = []
+      this.accountQueues.set(account, queue)
+    }
+
+    return new Promise((resolve, reject) => {
+      queue.push({ startChild, resolve, reject })
+      if (queue.length === 1) this.startQueuedRead(account, queue)
+    })
+  },
+
+  startQueuedRead(account, queue) {
+    const { startChild, resolve, reject } = queue[0]
+    const release = () => {
+      queue.shift()
+      if (queue.length === 0) {
+        this.accountQueues.delete(account)
+      } else {
+        this.startQueuedRead(account, queue)
+      }
+    }
+
+    try {
+      const child = startChild()
+      // Keep the saved session occupied until the child and its stdio close.
+      child.once("close", () => {
+        resolve()
+        release()
+      })
+    } catch (error) {
+      reject(error)
+      // A failed start produced no child to wait for.
+      queueMicrotask(release)
+    }
+  },
+
   async socketNotificationReceived(notification, payload) {
     if (notification === "GET_RANDOM_TEXT") {
       const amountCharacters = payload.amountCharacters || 10
