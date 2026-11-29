@@ -164,4 +164,4 @@ function startRead({ account, lists, instanceId, requestId }, resolve, reject, s
   return child
 }
 
-module.exports = { fullId, readError, startRead }
+module.exports = { fullId, readError, startRead, maxReadMs: READ_TIMEOUT_MS + TERMINATION_GRACE_MS }

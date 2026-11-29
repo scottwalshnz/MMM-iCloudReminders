@@ -8,7 +8,7 @@
  */
 
 const NodeHelper = require("node_helper")
-const { fullId, readError, startRead } = require("./adapter-exchange")
+const { fullId, readError, startRead, maxReadMs } = require("./adapter-exchange")
 
 function requestKey({ instanceId, requestId }) {
   return JSON.stringify([instanceId, requestId])
@@ -32,7 +32,7 @@ module.exports = NodeHelper.create({
     return Promise.allSettled(closing)
   },
 
-  readLists(request) {
+  readLists(request, onQueued) {
     if (!request || typeof request.instanceId !== "string" || typeof request.requestId !== "string"
       || typeof request.account !== "string" || !request.account.trim() || !Array.isArray(request.lists)
       || request.lists.length !== 1 || !fullId(request.lists[0], "List/")) {
@@ -48,7 +48,7 @@ module.exports = NodeHelper.create({
     this.pendingReads.set(key, promise)
     // Keep the pair registered through child close, even after an early error.
     const release = () => this.pendingReads.delete(key)
-    this.queueRead(request.account, signal => startRead(request, resolve, reject, signal))
+    this.queueRead(request.account, signal => startRead(request, resolve, reject, signal), onQueued)
       .then(release, () => {
         reject(readError("FETCH"))
         release()
@@ -56,7 +56,7 @@ module.exports = NodeHelper.create({
     return promise
   },
 
-  queueRead(account, startChild) {
+  queueRead(account, startChild, onQueued) {
     if (this.stopping) return Promise.reject(readError("FETCH"))
     this.accountQueues ??= new Map()
     let queue = this.accountQueues.get(account)
@@ -68,6 +68,7 @@ module.exports = NodeHelper.create({
     const job = { startChild, ...Promise.withResolvers() }
     queue.push(job)
     if (queue.length === 1) this.startQueuedRead(account, queue)
+    else onQueued?.(queue.length - 1)
     return job.promise
   },
 
@@ -105,7 +106,11 @@ module.exports = NodeHelper.create({
     const { instanceId, requestId } = payload
     let data
     try {
-      data = await this.readLists(payload)
+      data = await this.readLists(payload, (jobsAhead) => {
+        // Include this read and allow five seconds for delivery to the browser.
+        const waitMs = (jobsAhead + 1) * maxReadMs + 5_000
+        this.sendSocketNotification("ICLOUD_REMINDERS_QUEUED", { instanceId, requestId, waitMs })
+      })
     } catch (cause) {
       const { code, message } = readError(cause.code)
       this.sendSocketNotification("ICLOUD_REMINDERS_ERROR", { instanceId, requestId, code, message })

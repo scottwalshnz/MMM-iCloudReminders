@@ -24,13 +24,45 @@ Module.register("MMM-iCloudReminders", {
 
     // getRandomValues also works on mirrors served over plain HTTP.
     this.pendingRequestId = crypto.getRandomValues(new Uint32Array(4)).join("-")
+    this.queueNoticeReceived = false
+    this.armWatchdog(100_000)
     this.sendSocketNotification("ICLOUD_REMINDERS_REFRESH", {
       instanceId: this.identifier, requestId: this.pendingRequestId, account, lists: selectors,
     })
   },
 
+  armWatchdog(waitMs) {
+    clearTimeout(this.watchdog)
+    const requestId = this.pendingRequestId
+    // A large queue can exceed the browser's signed 32-bit timer limit.
+    const delay = Math.min(waitMs, 2_147_483_647)
+    this.watchdog = setTimeout(() => {
+      if (this.pendingRequestId !== requestId) return
+      if (delay < waitMs) {
+        this.armWatchdog(waitMs - delay)
+        return
+      }
+      this.error = { code: "TIMEOUT", message: "The reminders read timed out." }
+      this.finishRequest()
+    }, delay)
+  },
+
+  finishRequest() {
+    clearTimeout(this.watchdog)
+    this.watchdog = null
+    this.pendingRequestId = null
+    this.updateDom()
+  },
+
   socketNotificationReceived(notification, payload) {
     if (!this.pendingRequestId || payload?.instanceId !== this.identifier || payload.requestId !== this.pendingRequestId) return
+    if (notification === "ICLOUD_REMINDERS_QUEUED") {
+      if (!this.queueNoticeReceived && Number.isSafeInteger(payload.waitMs) && payload.waitMs > 0) {
+        this.queueNoticeReceived = true
+        this.armWatchdog(payload.waitMs)
+      }
+      return
+    }
     if (notification === "ICLOUD_REMINDERS_RESULT") {
       this.groups = payload.groups
       this.error = null
@@ -39,8 +71,7 @@ Module.register("MMM-iCloudReminders", {
     } else {
       return
     }
-    this.pendingRequestId = null
-    this.updateDom()
+    this.finishRequest()
   },
 
   getDom() {
