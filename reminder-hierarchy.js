@@ -2,6 +2,8 @@
 
 const { readError } = require("./adapter-exchange")
 
+const titleCollator = new Intl.Collator()
+
 function originalDepth(id, byId, depths) {
   const path = []
   let ancestorId = id
@@ -20,19 +22,34 @@ function originalDepth(id, byId, depths) {
   return depths.get(id)
 }
 
-function rankList(byId, reminderIds, showCompleted, listIndex) {
+function rankList(byId, reminderIds, showCompleted, listIndex, sortOrder) {
   const depths = new Map()
-  const eligible = new Set()
+  const eligible = new Map()
   for (const row of byId.values()) {
     if (row.deleted || (!showCompleted && row.completed)) continue
-    if (originalDepth(row.id, byId, depths) <= 2) eligible.add(row.id)
+    const depth = originalDepth(row.id, byId, depths)
+    // A missing manual position sorts after the last valid position in this list.
+    if (depth <= 2) eligible.set(row.id, { row, depth, listIndex, manualRank: reminderIds.length })
   }
 
-  // Insertion order keeps the first occurrence of each eligible ID.
-  const rankedIds = new Set(reminderIds.filter(id => eligible.has(id)))
-  if (rankedIds.size !== eligible.size) throw readError("DATA")
+  const ranked = []
+  for (const [manualRank, id] of reminderIds.entries()) {
+    const candidate = eligible.get(id)
+    if (!candidate) continue
+    candidate.manualRank = manualRank
+    ranked.push(candidate)
+    eligible.delete(id)
+  }
+  if (sortOrder === "manual" && eligible.size > 0) throw readError("DATA")
+  return [...ranked, ...eligible.values()]
+}
 
-  return Array.from(rankedIds, id => ({ row: byId.get(id), depth: depths.get(id), listIndex }))
+function compareTitles(left, right) {
+  const order = titleCollator.compare(left.row.title, right.row.title)
+    || left.listIndex - right.listIndex
+    || left.manualRank - right.manualRank
+  if (order !== 0 || left.row.id === right.row.id) return order
+  return left.row.id < right.row.id ? -1 : 1
 }
 
 function hierarchyRows(selected, byId) {
@@ -56,9 +73,12 @@ function hierarchyRows(selected, byId) {
   return ordered
 }
 
-function selectGroups({ lists, batches }, showCompleted, maxReminders) {
+function selectGroups({ lists, batches }, showCompleted, maxReminders, sortOrder = "manual") {
   const records = batches.map(({ reminders }) => new Map(reminders.map(row => [row.id, row])))
-  const ranked = batches.flatMap(({ reminderIds }, index) => rankList(records[index], reminderIds, showCompleted, index))
+  const ranked = batches.flatMap(({ reminderIds }, index) =>
+    rankList(records[index], reminderIds, showCompleted, index, sortOrder),
+  )
+  if (sortOrder === "title") ranked.sort(compareTitles)
   const selectedByList = lists.map(() => [])
   for (const candidate of ranked.slice(0, maxReminders)) selectedByList[candidate.listIndex].push(candidate)
 

@@ -115,6 +115,7 @@ Setting `lists: "Errands"` selects the first list, pink. To display the blue lis
     initialDelayMs: 2000,
     refreshIntervalMs: 5000,
     showCompleted: true,
+    sortOrder: "title",
     maxReminders: 3,
   },
 },
@@ -133,6 +134,7 @@ To show both lists in one instance, set `lists: ["Errands", "List/00000000-0000-
 | `initialDelayMs` | Integer | `10000` | Milliseconds before the first tick, from 0 to 2,147,483,647. |
 | `refreshIntervalMs` | Integer | `900000` | Milliseconds between ticks, from 1 to 2,147,483,647. |
 | `showCompleted` | Boolean | `false` | Include completed reminders and strike through their titles. |
+| `sortOrder` | `"manual"` or `"title"` | `"manual"` | Use Apple Reminders order within each selected list, or rank titles alphabetically across all selected lists before applying the limit. |
 | `maxReminders` | Non-negative safe integer | `10` | Maximum number of reminders across all selected lists. Each parent and subtask counts separately. Set to zero for an empty display. |
 
 ### Reminder indentation

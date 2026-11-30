@@ -9,6 +9,7 @@ Module.register("MMM-iCloudReminders", {
     initialDelayMs: 10_000,
     refreshIntervalMs: 900_000,
     showCompleted: false,
+    sortOrder: "manual",
     maxReminders: 10,
   },
 
@@ -17,7 +18,7 @@ Module.register("MMM-iCloudReminders", {
   },
 
   start() {
-    const { account, lists, initialDelayMs, refreshIntervalMs, showCompleted, maxReminders } = this.config
+    const { account, lists, initialDelayMs, refreshIntervalMs, showCompleted, sortOrder, maxReminders } = this.config
     const selectors = Array.isArray(lists) ? [...lists] : [lists]
     this.groups = null
     this.error = null
@@ -39,19 +40,24 @@ Module.register("MMM-iCloudReminders", {
       return
     }
 
+    if (!["manual", "title"].includes(sortOrder)) {
+      this.error = { code: "CONFIG", message: "Set sortOrder to manual or title." }
+      return
+    }
+
     if (!Number.isSafeInteger(maxReminders) || maxReminders < 0) {
       this.error = { code: "CONFIG", message: "Set maxReminders to a non-negative safe integer." }
       return
     }
 
-    const tick = () => this.requestRefresh(account, selectors, showCompleted, maxReminders)
+    const tick = () => this.requestRefresh(account, selectors, showCompleted, sortOrder, maxReminders)
     setTimeout(() => {
       setInterval(tick, refreshIntervalMs)
       tick()
     }, initialDelayMs)
   },
 
-  requestRefresh(account, selectors, showCompleted, maxReminders) {
+  requestRefresh(account, selectors, showCompleted, sortOrder, maxReminders) {
     if (this.pendingRequestId !== null) return
 
     // getRandomValues also works on mirrors served over plain HTTP.
@@ -59,7 +65,7 @@ Module.register("MMM-iCloudReminders", {
     this.queueNoticeReceived = false
     this.armWatchdog(100_000)
     this.sendSocketNotification("ICLOUD_REMINDERS_REFRESH", {
-      instanceId: this.identifier, requestId: this.pendingRequestId, account, lists: selectors, showCompleted, maxReminders,
+      instanceId: this.identifier, requestId: this.pendingRequestId, account, lists: selectors, showCompleted, sortOrder, maxReminders,
     })
   },
 

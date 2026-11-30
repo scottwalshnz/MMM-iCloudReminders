@@ -37,7 +37,8 @@ module.exports = NodeHelper.create({
     if (!request || typeof request.instanceId !== "string" || typeof request.requestId !== "string"
       || typeof request.account !== "string" || !request.account.trim() || !Array.isArray(request.lists)
       || request.lists.length === 0 || !request.lists.every(selector => typeof selector === "string" && selector.trim())
-      || typeof request.showCompleted !== "boolean" || !Number.isSafeInteger(request.maxReminders) || request.maxReminders < 0) {
+      || typeof request.showCompleted !== "boolean" || !["manual", "title"].includes(request.sortOrder)
+      || !Number.isSafeInteger(request.maxReminders) || request.maxReminders < 0) {
       return Promise.reject(readError("CONFIG"))
     }
 
@@ -105,7 +106,7 @@ module.exports = NodeHelper.create({
       || typeof payload.requestId !== "string") return
     if (this.pendingReads?.has(requestKey(payload))) return
 
-    const { instanceId, requestId, showCompleted, maxReminders } = payload
+    const { instanceId, requestId, showCompleted, sortOrder, maxReminders } = payload
     let data
     let groups
     try {
@@ -114,7 +115,7 @@ module.exports = NodeHelper.create({
         const waitMs = (jobsAhead + 1) * maxReadMs + 5_000
         this.sendSocketNotification("ICLOUD_REMINDERS_QUEUED", { instanceId, requestId, waitMs })
       })
-      groups = selectGroups(data, showCompleted, maxReminders)
+      groups = selectGroups(data, showCompleted, maxReminders, sortOrder)
     } catch (cause) {
       const { code, message } = readError(cause.code)
       this.sendSocketNotification("ICLOUD_REMINDERS_ERROR", { instanceId, requestId, code, message })
