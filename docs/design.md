@@ -170,7 +170,11 @@ flowchart LR
     Z -->|Date and time| R
 ```
 
-In the nested manual-order check, two incomplete sibling subtasks swapped fifth and sixth places in Apple Reminders, the list’s `reminder_ids` and the mirror. The raw fetched rows kept their previous order. A completed subtask under another parent remained second in the app, the ID sequence and the mirror. The check covered one sibling move and a stationary completed row. Ordering after a move of a completed row or a deeper descendant remains unverified. Also compare an all-day item and a floating timed item near a day boundary on a mirror outside UTC against Apple Reminders. The model fields establish the encoding available to the adapter. These device checks establish how Apple populates them. [AD-DATA-002](architectural-decisions.md#ad-data-002--use-the-lists-id-sequence-for-manual-order)
+In the nested manual-order check, two incomplete sibling subtasks swapped fifth and sixth places in Apple Reminders, the list’s `reminder_ids` and the mirror. The raw fetched rows kept their previous order. A completed subtask under another parent remained second in the app, the ID sequence and the mirror. The check covered one sibling move and a stationary completed row. Ordering after a move of a completed row or a deeper descendant remains unverified. [AD-DATA-002](architectural-decisions.md#ad-data-002--use-the-lists-id-sequence-for-manual-order)
+
+On the tested Mac, Apple Reminders showed 2 December 2026 with no time. PyiCloud 2026.11.2 returned midnight UTC on 2 December, `all_day: true` and a null zone. The Auckland helper returned `2026-12-02` and a null time. A timed reminder shown at midnight on 1 December used the default Auckland zone. Its model held `2026-11-30T11:00:00Z`, `all_day: false` and `Pacific/Auckland`. The helper returned `2026-12-01` and `00:00`.
+
+Saving the same midnight through Apple EventKit with no time zone produced `2026-12-01T00:00:00Z`, `all_day: false` and a null zone in PyiCloud. A fresh EventKit read retained 1 December at 00:00 with no zone. The Auckland helper preserved that date and time. The device comparison covers these December dates at UTC+13. Daylight-saving transitions were outside the check.
 
 ## Mirror display
 

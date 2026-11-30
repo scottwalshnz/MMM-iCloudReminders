@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Read the mirror's configured iCloud account over a UTF-8 JSON line stream."""
 
+from datetime import UTC
 import json
 import os
 from pathlib import Path
@@ -102,6 +103,10 @@ class ReadSession:
                     "title": row.title,
                     "completed": row.completed,
                     "deleted": row.deleted,
+                    "dueAt": (row.due_date.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+                              if row.due_date is not None else None),
+                    "allDay": row.all_day,
+                    "timeZone": row.time_zone,
                 }
                 for row in result.reminders
             ]

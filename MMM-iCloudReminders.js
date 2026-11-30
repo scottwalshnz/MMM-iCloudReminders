@@ -40,8 +40,8 @@ Module.register("MMM-iCloudReminders", {
       return
     }
 
-    if (!["manual", "title"].includes(sortOrder)) {
-      this.error = { code: "CONFIG", message: "Set sortOrder to manual or title." }
+    if (!["manual", "title", "date"].includes(sortOrder)) {
+      this.error = { code: "CONFIG", message: "Set sortOrder to manual, title or date." }
       return
     }
 

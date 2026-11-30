@@ -33,9 +33,17 @@ function validRef(ref) {
     && (ref.zoneOwner === null || typeof ref.zoneOwner === "string")
 }
 
+function validUtcTimestamp(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u.test(value)) return false
+  const instant = new Date(value)
+  return Number.isFinite(instant.getTime()) && instant.toISOString().slice(0, 19) === value.slice(0, 19)
+}
+
 function validReminder(row) {
   return fullId(row?.id, "Reminder/") && (row.parentId === null || fullId(row.parentId, "Reminder/"))
     && typeof row.title === "string" && typeof row.completed === "boolean" && typeof row.deleted === "boolean"
+    && (row.dueAt === null || validUtcTimestamp(row.dueAt)) && typeof row.allDay === "boolean"
+    && (row.timeZone === null || typeof row.timeZone === "string")
 }
 
 function sameRoute(left, right) {

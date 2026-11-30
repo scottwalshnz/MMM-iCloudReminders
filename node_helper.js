@@ -37,7 +37,7 @@ module.exports = NodeHelper.create({
     if (!request || typeof request.instanceId !== "string" || typeof request.requestId !== "string"
       || typeof request.account !== "string" || !request.account.trim() || !Array.isArray(request.lists)
       || request.lists.length === 0 || !request.lists.every(selector => typeof selector === "string" && selector.trim())
-      || typeof request.showCompleted !== "boolean" || !["manual", "title"].includes(request.sortOrder)
+      || typeof request.showCompleted !== "boolean" || !["manual", "title", "date"].includes(request.sortOrder)
       || !Number.isSafeInteger(request.maxReminders) || request.maxReminders < 0) {
       return Promise.reject(readError("CONFIG"))
     }
