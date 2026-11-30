@@ -9,6 +9,7 @@ Module.register("MMM-iCloudReminders", {
     initialDelayMs: 10_000,
     refreshIntervalMs: 900_000,
     showCompleted: false,
+    maxReminders: 10,
   },
 
   getStyles() {
@@ -16,7 +17,7 @@ Module.register("MMM-iCloudReminders", {
   },
 
   start() {
-    const { account, lists, initialDelayMs, refreshIntervalMs, showCompleted } = this.config
+    const { account, lists, initialDelayMs, refreshIntervalMs, showCompleted, maxReminders } = this.config
     const selectors = Array.isArray(lists) ? [...lists] : [lists]
     this.groups = null
     this.error = null
@@ -38,14 +39,19 @@ Module.register("MMM-iCloudReminders", {
       return
     }
 
-    const tick = () => this.requestRefresh(account, selectors, showCompleted)
+    if (!Number.isSafeInteger(maxReminders) || maxReminders < 0) {
+      this.error = { code: "CONFIG", message: "Set maxReminders to a non-negative safe integer." }
+      return
+    }
+
+    const tick = () => this.requestRefresh(account, selectors, showCompleted, maxReminders)
     setTimeout(() => {
       setInterval(tick, refreshIntervalMs)
       tick()
     }, initialDelayMs)
   },
 
-  requestRefresh(account, selectors, showCompleted) {
+  requestRefresh(account, selectors, showCompleted, maxReminders) {
     if (this.pendingRequestId !== null) return
 
     // getRandomValues also works on mirrors served over plain HTTP.
@@ -53,7 +59,7 @@ Module.register("MMM-iCloudReminders", {
     this.queueNoticeReceived = false
     this.armWatchdog(100_000)
     this.sendSocketNotification("ICLOUD_REMINDERS_REFRESH", {
-      instanceId: this.identifier, requestId: this.pendingRequestId, account, lists: selectors, showCompleted,
+      instanceId: this.identifier, requestId: this.pendingRequestId, account, lists: selectors, showCompleted, maxReminders,
     })
   },
 

@@ -8,7 +8,7 @@
  */
 
 const NodeHelper = require("node_helper")
-const { hierarchyRows } = require("./reminder-hierarchy")
+const { selectGroups } = require("./reminder-hierarchy")
 const { readError, startRead, maxReadMs } = require("./adapter-exchange")
 
 function requestKey({ instanceId, requestId }) {
@@ -37,7 +37,7 @@ module.exports = NodeHelper.create({
     if (!request || typeof request.instanceId !== "string" || typeof request.requestId !== "string"
       || typeof request.account !== "string" || !request.account.trim() || !Array.isArray(request.lists)
       || request.lists.length === 0 || !request.lists.every(selector => typeof selector === "string" && selector.trim())
-      || typeof request.showCompleted !== "boolean") {
+      || typeof request.showCompleted !== "boolean" || !Number.isSafeInteger(request.maxReminders) || request.maxReminders < 0) {
       return Promise.reject(readError("CONFIG"))
     }
 
@@ -105,19 +105,16 @@ module.exports = NodeHelper.create({
       || typeof payload.requestId !== "string") return
     if (this.pendingReads?.has(requestKey(payload))) return
 
-    const { instanceId, requestId, showCompleted } = payload
+    const { instanceId, requestId, showCompleted, maxReminders } = payload
     let data
-    const groups = []
+    let groups
     try {
       data = await this.readLists(payload, (jobsAhead) => {
         // Include this read and allow five seconds for delivery to the browser.
         const waitMs = (jobsAhead + 1) * maxReadMs + 5_000
         this.sendSocketNotification("ICLOUD_REMINDERS_QUEUED", { instanceId, requestId, waitMs })
       })
-      for (const [index, batch] of data.batches.entries()) {
-        const rows = hierarchyRows(batch, showCompleted)
-        if (rows.length) groups.push({ listTitle: data.lists[index].title, rows })
-      }
+      groups = selectGroups(data, showCompleted, maxReminders)
     } catch (cause) {
       const { code, message } = readError(cause.code)
       this.sendSocketNotification("ICLOUD_REMINDERS_ERROR", { instanceId, requestId, code, message })
