@@ -10,6 +10,7 @@ import sys
 from pyicloud import PyiCloudService
 from pyicloud import exceptions as icloud_errors
 from pyicloud.services.reminders.exceptions import RemindersAuthError
+from pyicloud.services.reminders.models import URLAttachment
 
 
 class ReadError(Exception):
@@ -48,6 +49,15 @@ def reminder_id(value):
     if not raw_id:
         raise ReadError("DATA")
     return "Reminder/" + raw_id
+
+
+def reminder_url(row, owned_urls):
+    for value in row.attachment_ids:
+        full_id = value if value.startswith("Attachment/") else "Attachment/" + value
+        if full_id in owned_urls:
+            return owned_urls[full_id]
+    # Unlisted URLs have no user-defined order.
+    return owned_urls[min(owned_urls)] if owned_urls else None
 
 
 class ReadSession:
@@ -96,12 +106,17 @@ class ReadSession:
             model = self.models[key]
             # The pinned client follows continuation pages for this exact zone and model.
             result = self.service.list_reminders(model, include_completed=True)
+            urls_by_reminder = {}
+            for attachment in result.attachments.values():
+                if isinstance(attachment, URLAttachment) and attachment.url.strip():
+                    urls_by_reminder.setdefault(attachment.reminder_id, {})[attachment.id] = attachment.url
             reminders = [
                 {
                     "id": reminder_id(row.id),
                     "parentId": None if row.parent_reminder_id is None else reminder_id(row.parent_reminder_id),
                     "title": row.title,
                     "notes": row.desc or None,
+                    "url": reminder_url(row, urls_by_reminder.get(row.id, {})),
                     "completed": row.completed,
                     "deleted": row.deleted,
                     "dueAt": (row.due_date.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")

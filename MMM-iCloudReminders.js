@@ -13,6 +13,7 @@ Module.register("MMM-iCloudReminders", {
     maxReminders: 10,
     showListTitles: "auto",
     showNotes: true,
+    showUrl: true,
   },
 
   getStyles() {
@@ -20,7 +21,7 @@ Module.register("MMM-iCloudReminders", {
   },
 
   start() {
-    const { account, lists, initialDelayMs, refreshIntervalMs, showCompleted, sortOrder, maxReminders, showListTitles, showNotes } = this.config
+    const { account, lists, initialDelayMs, refreshIntervalMs, showCompleted, sortOrder, maxReminders, showListTitles, showNotes, showUrl } = this.config
     const selectors = Array.isArray(lists) ? [...lists] : [lists]
     this.groups = null
     this.error = null
@@ -59,6 +60,11 @@ Module.register("MMM-iCloudReminders", {
 
     if (typeof showNotes !== "boolean") {
       this.error = { code: "CONFIG", message: "Set showNotes to true or false." }
+      return
+    }
+
+    if (typeof showUrl !== "boolean") {
+      this.error = { code: "CONFIG", message: "Set showUrl to true or false." }
       return
     }
 
@@ -147,7 +153,7 @@ Module.register("MMM-iCloudReminders", {
       empty.textContent = this.config.showCompleted ? "No reminders." : "No incomplete reminders."
       wrapper.appendChild(empty)
     } else {
-      const { showListTitles, showNotes } = this.config
+      const { showListTitles, showNotes, showUrl } = this.config
       const showHeading = showListTitles === true || (showListTitles === "auto" && this.listCount >= 2)
       for (const group of this.groups) {
         if (showHeading && group.rows.length > 0) {
@@ -170,6 +176,12 @@ Module.register("MMM-iCloudReminders", {
             notes.className = "reminder-notes"
             notes.textContent = row.notes
             reminder.appendChild(notes)
+          }
+          if (showUrl && row.url) {
+            const url = document.createElement("div")
+            url.className = "reminder-url"
+            url.textContent = row.url
+            reminder.appendChild(url)
           }
           wrapper.appendChild(reminder)
         }

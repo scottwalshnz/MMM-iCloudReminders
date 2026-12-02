@@ -6,7 +6,8 @@
 }
 
 .MMM-iCloudReminders .reminder-title,
-.MMM-iCloudReminders .reminder-notes {
+.MMM-iCloudReminders .reminder-notes,
+.MMM-iCloudReminders .reminder-url {
   margin-inline-start: calc(var(--reminder-depth) * var(--reminder-indent));
 }
 
