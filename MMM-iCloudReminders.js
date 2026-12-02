@@ -194,10 +194,13 @@ Module.register("MMM-iCloudReminders", {
           reminder.className = "reminder-row"
           reminder.style.setProperty("--reminder-depth", row.depth)
           if (row.completed) reminder.classList.add("is-completed")
+          const text = document.createElement("div")
+          text.className = "reminder-text"
+          reminder.appendChild(text)
           const title = document.createElement("div")
           title.className = "reminder-title"
           title.textContent = row.title
-          reminder.appendChild(title)
+          text.appendChild(title)
           const dueDate = showDueDate && row.dueDate
           const dueTime = showDueTime && row.dueTime
           if (dueDate || dueTime) {
@@ -222,14 +225,14 @@ Module.register("MMM-iCloudReminders", {
             notes.className = "reminder-notes"
             notes.classList.toggle("is-wrapped", wrapNotes)
             notes.textContent = row.notes
-            reminder.appendChild(notes)
+            text.appendChild(notes)
           }
           if (showUrl && row.url) {
             const url = document.createElement("div")
             url.className = "reminder-url"
             url.classList.toggle("is-wrapped", wrapUrl)
             url.textContent = row.url
-            reminder.appendChild(url)
+            text.appendChild(url)
           }
           list.appendChild(reminder)
         }
