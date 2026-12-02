@@ -85,7 +85,9 @@ function hierarchyRows(selected, byId) {
   const ordered = []
   function appendChildren(parentId) {
     for (const { row, depth, due } of children.get(parentId) ?? []) {
-      ordered.push({ title: row.title, completed: row.completed, depth, dueDate: due.dueDate, dueTime: due.dueTime })
+      ordered.push({
+        title: row.title, notes: row.notes, completed: row.completed, depth, dueDate: due.dueDate, dueTime: due.dueTime,
+      })
       appendChildren(row.id)
     }
   }

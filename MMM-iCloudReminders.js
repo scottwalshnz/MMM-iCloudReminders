@@ -12,6 +12,7 @@ Module.register("MMM-iCloudReminders", {
     sortOrder: "manual",
     maxReminders: 10,
     showListTitles: "auto",
+    showNotes: true,
   },
 
   getStyles() {
@@ -19,7 +20,7 @@ Module.register("MMM-iCloudReminders", {
   },
 
   start() {
-    const { account, lists, initialDelayMs, refreshIntervalMs, showCompleted, sortOrder, maxReminders, showListTitles } = this.config
+    const { account, lists, initialDelayMs, refreshIntervalMs, showCompleted, sortOrder, maxReminders, showListTitles, showNotes } = this.config
     const selectors = Array.isArray(lists) ? [...lists] : [lists]
     this.groups = null
     this.error = null
@@ -53,6 +54,11 @@ Module.register("MMM-iCloudReminders", {
 
     if (![true, false, "auto"].includes(showListTitles)) {
       this.error = { code: "CONFIG", message: "Set showListTitles to true, false or auto." }
+      return
+    }
+
+    if (typeof showNotes !== "boolean") {
+      this.error = { code: "CONFIG", message: "Set showNotes to true or false." }
       return
     }
 
@@ -141,7 +147,7 @@ Module.register("MMM-iCloudReminders", {
       empty.textContent = this.config.showCompleted ? "No reminders." : "No incomplete reminders."
       wrapper.appendChild(empty)
     } else {
-      const { showListTitles } = this.config
+      const { showListTitles, showNotes } = this.config
       const showHeading = showListTitles === true || (showListTitles === "auto" && this.listCount >= 2)
       for (const group of this.groups) {
         if (showHeading && group.rows.length > 0) {
@@ -159,6 +165,12 @@ Module.register("MMM-iCloudReminders", {
           title.className = "reminder-title"
           title.textContent = row.title
           reminder.appendChild(title)
+          if (showNotes && row.notes) {
+            const notes = document.createElement("div")
+            notes.className = "reminder-notes"
+            notes.textContent = row.notes
+            reminder.appendChild(notes)
+          }
           wrapper.appendChild(reminder)
         }
       }

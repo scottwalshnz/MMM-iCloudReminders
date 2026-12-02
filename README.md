@@ -118,6 +118,7 @@ Setting `lists: "Errands"` selects the first list, pink. To display the blue lis
     sortOrder: "date",
     maxReminders: 3,
     showListTitles: "auto",
+    showNotes: true,
   },
 },
 ```
@@ -138,6 +139,7 @@ To show both lists in one instance, set `lists: ["Errands", "List/00000000-0000-
 | `sortOrder` | `"manual"`, `"title"` or `"date"` | `"manual"` | Use Apple Reminders order within each list, or rank all selected lists together by title or earliest due time before applying the limit. Date order uses the mirror’s time zone and places undated reminders last. |
 | `maxReminders` | Non-negative safe integer | `10` | Maximum number of reminders across all selected lists. Each parent and subtask counts separately. Set to zero for an empty display. |
 | `showListTitles` | `true`, `false` or `"auto"` | `"auto"` | Show or hide list headings. Auto shows headings when two or more distinct lists are selected. Only groups with visible reminders get a heading. |
+| `showNotes` | Boolean | `true` | Show available reminder notes beneath their titles. |
 
 ### Reminder indentation
 

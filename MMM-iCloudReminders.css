@@ -5,9 +5,13 @@
   --reminder-depth: 0;
 }
 
+.MMM-iCloudReminders .reminder-title,
+.MMM-iCloudReminders .reminder-notes {
+  margin-inline-start: calc(var(--reminder-depth) * var(--reminder-indent));
+}
+
 .MMM-iCloudReminders .reminder-title {
   color: #fff;
-  margin-inline-start: calc(var(--reminder-depth) * var(--reminder-indent));
 }
 
 .MMM-iCloudReminders .is-completed .reminder-title {

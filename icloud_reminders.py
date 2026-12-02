@@ -101,6 +101,7 @@ class ReadSession:
                     "id": reminder_id(row.id),
                     "parentId": None if row.parent_reminder_id is None else reminder_id(row.parent_reminder_id),
                     "title": row.title,
+                    "notes": row.desc or None,
                     "completed": row.completed,
                     "deleted": row.deleted,
                     "dueAt": (row.due_date.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")

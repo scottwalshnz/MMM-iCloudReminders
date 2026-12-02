@@ -41,7 +41,8 @@ function validUtcTimestamp(value) {
 
 function validReminder(row) {
   return fullId(row?.id, "Reminder/") && (row.parentId === null || fullId(row.parentId, "Reminder/"))
-    && typeof row.title === "string" && typeof row.completed === "boolean" && typeof row.deleted === "boolean"
+    && typeof row.title === "string" && (row.notes === null || typeof row.notes === "string")
+    && typeof row.completed === "boolean" && typeof row.deleted === "boolean"
     && (row.dueAt === null || validUtcTimestamp(row.dueAt)) && typeof row.allDay === "boolean"
     && (row.timeZone === null || typeof row.timeZone === "string")
 }
