@@ -180,6 +180,8 @@ Saving the same midnight through Apple EventKit with no time zone produced `2026
 
 `getDom()` creates elements and assigns reminder, list and status strings with `textContent`. Always render the title. Render each optional field only when its own setting is enabled and it has a value. With `showNotes` enabled, a note adds a `.reminder-notes` line beneath the title with the same indentation. A URL displays as read-only text. A non-empty group gets a heading when `showListTitles` is `true`, or when it is `"auto"` and `listCount` is at least two. The count includes configured distinct lists that contribute no selected row. [FR-009](requirements.md#fr-009--list-headings) · [FR-010](requirements.md#fr-010--reminder-fields)
 
+Due fields share a right-hand cell on the title line. `.due-date` and `.due-time` render the host-formatted strings independently. The cell is omitted when neither field is visible.
+
 ```mermaid
 flowchart LR
     G["Instance grid"] --> H[".list-title<br/>spans both columns"]

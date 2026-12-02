@@ -5,6 +5,19 @@
   --reminder-depth: 0;
 }
 
+.MMM-iCloudReminders .reminder-title-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 1em;
+}
+
+.MMM-iCloudReminders .reminder-due {
+  display: flex;
+  column-gap: 0.35em;
+  white-space: nowrap;
+}
+
 .MMM-iCloudReminders .reminder-title,
 .MMM-iCloudReminders .reminder-notes,
 .MMM-iCloudReminders .reminder-url {

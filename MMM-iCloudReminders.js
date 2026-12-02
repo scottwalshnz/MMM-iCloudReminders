@@ -14,6 +14,8 @@ Module.register("MMM-iCloudReminders", {
     showListTitles: "auto",
     showNotes: true,
     showUrl: true,
+    showDueDate: true,
+    showDueTime: false,
   },
 
   getStyles() {
@@ -21,7 +23,10 @@ Module.register("MMM-iCloudReminders", {
   },
 
   start() {
-    const { account, lists, initialDelayMs, refreshIntervalMs, showCompleted, sortOrder, maxReminders, showListTitles, showNotes, showUrl } = this.config
+    const {
+      account, lists, initialDelayMs, refreshIntervalMs, showCompleted, sortOrder, maxReminders,
+      showListTitles, showNotes, showUrl, showDueDate, showDueTime,
+    } = this.config
     const selectors = Array.isArray(lists) ? [...lists] : [lists]
     this.groups = null
     this.error = null
@@ -65,6 +70,11 @@ Module.register("MMM-iCloudReminders", {
 
     if (typeof showUrl !== "boolean") {
       this.error = { code: "CONFIG", message: "Set showUrl to true or false." }
+      return
+    }
+
+    if (typeof showDueDate !== "boolean" || typeof showDueTime !== "boolean") {
+      this.error = { code: "CONFIG", message: "Set showDueDate and showDueTime to true or false." }
       return
     }
 
@@ -153,7 +163,7 @@ Module.register("MMM-iCloudReminders", {
       empty.textContent = this.config.showCompleted ? "No reminders." : "No incomplete reminders."
       wrapper.appendChild(empty)
     } else {
-      const { showListTitles, showNotes, showUrl } = this.config
+      const { showListTitles, showNotes, showUrl, showDueDate, showDueTime } = this.config
       const showHeading = showListTitles === true || (showListTitles === "auto" && this.listCount >= 2)
       for (const group of this.groups) {
         if (showHeading && group.rows.length > 0) {
@@ -170,7 +180,29 @@ Module.register("MMM-iCloudReminders", {
           const title = document.createElement("div")
           title.className = "reminder-title"
           title.textContent = row.title
-          reminder.appendChild(title)
+          const titleLine = document.createElement("div")
+          titleLine.className = "reminder-title-line"
+          titleLine.appendChild(title)
+          const dueDate = showDueDate && row.dueDate
+          const dueTime = showDueTime && row.dueTime
+          if (dueDate || dueTime) {
+            const due = document.createElement("div")
+            due.className = "reminder-due"
+            if (dueDate) {
+              const date = document.createElement("span")
+              date.className = "due-date"
+              date.textContent = dueDate
+              due.appendChild(date)
+            }
+            if (dueTime) {
+              const time = document.createElement("span")
+              time.className = "due-time"
+              time.textContent = dueTime
+              due.appendChild(time)
+            }
+            titleLine.appendChild(due)
+          }
+          reminder.appendChild(titleLine)
           if (showNotes && row.notes) {
             const notes = document.createElement("div")
             notes.className = "reminder-notes"
