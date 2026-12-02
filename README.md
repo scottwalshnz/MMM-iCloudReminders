@@ -8,6 +8,16 @@ A failed read shows an error. If an earlier refresh succeeded, its rows stay on 
 
 Use the mirror only with trusted clients. MagicMirror² broadcasts the selected reminder text to every connected client using this module. Each instance uses the request identifiers to display its own results.
 
+## On the mirror
+
+<img src="images/screenshot.png" width="360" alt="Weekend errands and Garden jobs, each with a reminder and an indented subtask">
+
+The grouped view keeps each subtask beneath its parent and shows which list it belongs to.
+
+<img src="images/next-due.png" width="360" alt="Water seedlings in Garden jobs, due on 3 December at 07:00">
+
+Sort by date and set `maxReminders` to `1` to see what is due first across both lists.
+
 ## Documentation
 
 - [System context](docs/system-context.md) shows how Apple Reminders, iCloud and MagicMirror² fit together.
