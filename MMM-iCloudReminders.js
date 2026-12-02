@@ -11,6 +11,7 @@ Module.register("MMM-iCloudReminders", {
     showCompleted: false,
     sortOrder: "manual",
     maxReminders: 10,
+    showListTitles: "auto",
   },
 
   getStyles() {
@@ -18,7 +19,7 @@ Module.register("MMM-iCloudReminders", {
   },
 
   start() {
-    const { account, lists, initialDelayMs, refreshIntervalMs, showCompleted, sortOrder, maxReminders } = this.config
+    const { account, lists, initialDelayMs, refreshIntervalMs, showCompleted, sortOrder, maxReminders, showListTitles } = this.config
     const selectors = Array.isArray(lists) ? [...lists] : [lists]
     this.groups = null
     this.error = null
@@ -47,6 +48,11 @@ Module.register("MMM-iCloudReminders", {
 
     if (!Number.isSafeInteger(maxReminders) || maxReminders < 0) {
       this.error = { code: "CONFIG", message: "Set maxReminders to a non-negative safe integer." }
+      return
+    }
+
+    if (![true, false, "auto"].includes(showListTitles)) {
+      this.error = { code: "CONFIG", message: "Set showListTitles to true, false or auto." }
       return
     }
 
@@ -103,6 +109,7 @@ Module.register("MMM-iCloudReminders", {
     }
     if (notification === "ICLOUD_REMINDERS_RESULT") {
       this.groups = payload.groups
+      this.listCount = payload.listCount
       this.error = null
     } else if (notification === "ICLOUD_REMINDERS_ERROR") {
       this.error = { code: payload.code, message: payload.message }
@@ -134,7 +141,15 @@ Module.register("MMM-iCloudReminders", {
       empty.textContent = this.config.showCompleted ? "No reminders." : "No incomplete reminders."
       wrapper.appendChild(empty)
     } else {
+      const { showListTitles } = this.config
+      const showHeading = showListTitles === true || (showListTitles === "auto" && this.listCount >= 2)
       for (const group of this.groups) {
+        if (showHeading && group.rows.length > 0) {
+          const heading = document.createElement("div")
+          heading.className = "list-title"
+          heading.textContent = group.listTitle
+          wrapper.appendChild(heading)
+        }
         for (const row of group.rows) {
           const reminder = document.createElement("div")
           reminder.className = "reminder-row"

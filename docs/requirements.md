@@ -40,7 +40,7 @@ The module applies one configurable limit across all lists in an instance, defau
 
 ### FR-009 — List headings
 
-The module presents list groups in the order configured. It hides the list title by default when one list is configured and shows list titles by default when two or more are configured. An explicit on or off setting overrides either default.
+The module presents list groups in the order configured. By default it shows headings when the instance selects two or more distinct lists, including lists with no visible rows. A group displays a heading only if it has a visible reminder. An explicit on or off setting overrides the automatic setting.
 
 ### FR-010 — Reminder fields
 

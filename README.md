@@ -117,13 +117,14 @@ Setting `lists: "Errands"` selects the first list, pink. To display the blue lis
     showCompleted: true,
     sortOrder: "date",
     maxReminders: 3,
+    showListTitles: "auto",
   },
 },
 ```
 
 This example requests reminders after two seconds and checks every five seconds. Omit the timing options to use a 10-second delay and a 15-minute interval.
 
-To show both lists in one instance, set `lists: ["Errands", "List/00000000-0000-0000-0000-000000000002"]`. Lists appear in the order selected. If several selectors identify the same list, its first position wins.
+To show both lists in one instance, set `lists: ["Errands", "List/00000000-0000-0000-0000-000000000002"]`. Lists appear in the order selected. If several selectors identify the same list, its first position wins. By default, selecting two distinct lists shows headings for the groups with visible reminders, even if the limit leaves only one group on screen.
 
 ### Configuration options
 
@@ -136,6 +137,7 @@ To show both lists in one instance, set `lists: ["Errands", "List/00000000-0000-
 | `showCompleted` | Boolean | `false` | Include completed reminders and strike through their titles. |
 | `sortOrder` | `"manual"`, `"title"` or `"date"` | `"manual"` | Use Apple Reminders order within each list, or rank all selected lists together by title or earliest due time before applying the limit. Date order uses the mirror’s time zone and places undated reminders last. |
 | `maxReminders` | Non-negative safe integer | `10` | Maximum number of reminders across all selected lists. Each parent and subtask counts separately. Set to zero for an empty display. |
+| `showListTitles` | `true`, `false` or `"auto"` | `"auto"` | Show or hide list headings. Auto shows headings when two or more distinct lists are selected. Only groups with visible reminders get a heading. |
 
 ### Reminder indentation
 
