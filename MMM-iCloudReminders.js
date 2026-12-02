@@ -17,6 +17,8 @@ Module.register("MMM-iCloudReminders", {
     showDueDate: true,
     showDueTime: false,
     width: "400px",
+    wrapNotes: false,
+    wrapUrl: false,
   },
 
   getStyles() {
@@ -26,7 +28,7 @@ Module.register("MMM-iCloudReminders", {
   start() {
     const {
       account, lists, initialDelayMs, refreshIntervalMs, showCompleted, sortOrder, maxReminders,
-      showListTitles, showNotes, showUrl, showDueDate, showDueTime, width,
+      showListTitles, showNotes, showUrl, showDueDate, showDueTime, width, wrapNotes, wrapUrl,
     } = this.config
     const selectors = Array.isArray(lists) ? [...lists] : [lists]
     this.groups = null
@@ -81,6 +83,11 @@ Module.register("MMM-iCloudReminders", {
 
     if (typeof width !== "string" || !CSS.supports("width", width)) {
       this.error = { code: "CONFIG", message: "Set width to a valid CSS width string." }
+      return
+    }
+
+    if (typeof wrapNotes !== "boolean" || typeof wrapUrl !== "boolean") {
+      this.error = { code: "CONFIG", message: "Set wrapNotes and wrapUrl to true or false." }
       return
     }
 
@@ -171,7 +178,7 @@ Module.register("MMM-iCloudReminders", {
       empty.textContent = this.config.showCompleted ? "No reminders." : "No incomplete reminders."
       wrapper.appendChild(empty)
     } else {
-      const { showListTitles, showNotes, showUrl, showDueDate, showDueTime } = this.config
+      const { showListTitles, showNotes, showUrl, showDueDate, showDueTime, wrapNotes, wrapUrl } = this.config
       const showHeading = showListTitles === true || (showListTitles === "auto" && this.listCount >= 2)
       for (const group of this.groups) {
         const list = document.createElement("div")
@@ -213,12 +220,14 @@ Module.register("MMM-iCloudReminders", {
           if (showNotes && row.notes) {
             const notes = document.createElement("div")
             notes.className = "reminder-notes"
+            notes.classList.toggle("is-wrapped", wrapNotes)
             notes.textContent = row.notes
             reminder.appendChild(notes)
           }
           if (showUrl && row.url) {
             const url = document.createElement("div")
             url.className = "reminder-url"
+            url.classList.toggle("is-wrapped", wrapUrl)
             url.textContent = row.url
             reminder.appendChild(url)
           }
