@@ -5,27 +5,46 @@
   --reminder-depth: 0;
 }
 
-.MMM-iCloudReminders .reminder-title-line {
-  display: flex;
+.MMM-iCloudReminders .reminder-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
   align-items: baseline;
-  justify-content: space-between;
-  column-gap: 1em;
+  max-width: 100%;
+}
+
+.MMM-iCloudReminders .reminder-group,
+.MMM-iCloudReminders .reminder-row {
+  display: contents;
+}
+
+.MMM-iCloudReminders .list-title,
+.MMM-iCloudReminders .reminder-error,
+.MMM-iCloudReminders .reminder-stale {
+  grid-column: 1 / -1;
 }
 
 .MMM-iCloudReminders .reminder-due {
   display: flex;
+  grid-column: 2;
+  justify-self: end;
   column-gap: 0.35em;
+  margin-inline-start: 1em;
   white-space: nowrap;
 }
 
 .MMM-iCloudReminders .reminder-title,
 .MMM-iCloudReminders .reminder-notes,
 .MMM-iCloudReminders .reminder-url {
+  grid-column: 1;
+  min-width: 0;
   margin-inline-start: calc(var(--reminder-depth) * var(--reminder-indent));
 }
 
 .MMM-iCloudReminders .reminder-title {
   color: #fff;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .MMM-iCloudReminders .is-completed .reminder-title {

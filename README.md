@@ -122,6 +122,7 @@ Setting `lists: "Errands"` selects the first list, pink. To display the blue lis
     showUrl: true,
     showDueDate: true,
     showDueTime: true,
+    width: "400px",
   },
 },
 ```
@@ -146,6 +147,7 @@ To show both lists in one instance, set `lists: ["Errands", "List/00000000-0000-
 | `showUrl` | Boolean | `true` | Show each reminder’s URL as plain text beneath its notes or title. |
 | `showDueDate` | Boolean | `true` | Show available due dates as `YYYY-MM-DD`, using the mirror host’s date. |
 | `showDueTime` | Boolean | `false` | Show available due times as `HH:mm`, alongside the date when visible or on their own. An all-day reminder has no due time. |
+| `width` | CSS width string | `"400px"` | Set the display width, capped by the available mirror region. Titles truncate with an ellipsis. Visible dates and times take only the space they need. |
 
 ### Reminder indentation
 

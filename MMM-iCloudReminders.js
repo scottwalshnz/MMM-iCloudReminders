@@ -16,6 +16,7 @@ Module.register("MMM-iCloudReminders", {
     showUrl: true,
     showDueDate: true,
     showDueTime: false,
+    width: "400px",
   },
 
   getStyles() {
@@ -25,7 +26,7 @@ Module.register("MMM-iCloudReminders", {
   start() {
     const {
       account, lists, initialDelayMs, refreshIntervalMs, showCompleted, sortOrder, maxReminders,
-      showListTitles, showNotes, showUrl, showDueDate, showDueTime,
+      showListTitles, showNotes, showUrl, showDueDate, showDueTime, width,
     } = this.config
     const selectors = Array.isArray(lists) ? [...lists] : [lists]
     this.groups = null
@@ -75,6 +76,11 @@ Module.register("MMM-iCloudReminders", {
 
     if (typeof showDueDate !== "boolean" || typeof showDueTime !== "boolean") {
       this.error = { code: "CONFIG", message: "Set showDueDate and showDueTime to true or false." }
+      return
+    }
+
+    if (typeof width !== "string" || !CSS.supports("width", width)) {
+      this.error = { code: "CONFIG", message: "Set width to a valid CSS width string." }
       return
     }
 
@@ -143,6 +149,8 @@ Module.register("MMM-iCloudReminders", {
 
   getDom() {
     const wrapper = document.createElement("div")
+    wrapper.className = "reminder-grid"
+    wrapper.style.width = typeof this.config.width === "string" ? this.config.width : ""
     if (this.error) {
       const error = document.createElement("div")
       error.className = "reminder-error"
@@ -166,11 +174,13 @@ Module.register("MMM-iCloudReminders", {
       const { showListTitles, showNotes, showUrl, showDueDate, showDueTime } = this.config
       const showHeading = showListTitles === true || (showListTitles === "auto" && this.listCount >= 2)
       for (const group of this.groups) {
+        const list = document.createElement("div")
+        list.className = "reminder-group"
         if (showHeading && group.rows.length > 0) {
           const heading = document.createElement("div")
           heading.className = "list-title"
           heading.textContent = group.listTitle
-          wrapper.appendChild(heading)
+          list.appendChild(heading)
         }
         for (const row of group.rows) {
           const reminder = document.createElement("div")
@@ -180,9 +190,7 @@ Module.register("MMM-iCloudReminders", {
           const title = document.createElement("div")
           title.className = "reminder-title"
           title.textContent = row.title
-          const titleLine = document.createElement("div")
-          titleLine.className = "reminder-title-line"
-          titleLine.appendChild(title)
+          reminder.appendChild(title)
           const dueDate = showDueDate && row.dueDate
           const dueTime = showDueTime && row.dueTime
           if (dueDate || dueTime) {
@@ -200,9 +208,8 @@ Module.register("MMM-iCloudReminders", {
               time.textContent = dueTime
               due.appendChild(time)
             }
-            titleLine.appendChild(due)
+            reminder.appendChild(due)
           }
-          reminder.appendChild(titleLine)
           if (showNotes && row.notes) {
             const notes = document.createElement("div")
             notes.className = "reminder-notes"
@@ -215,8 +222,9 @@ Module.register("MMM-iCloudReminders", {
             url.textContent = row.url
             reminder.appendChild(url)
           }
-          wrapper.appendChild(reminder)
+          list.appendChild(reminder)
         }
+        wrapper.appendChild(list)
       }
     }
     return wrapper
