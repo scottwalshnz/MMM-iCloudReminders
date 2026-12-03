@@ -12,6 +12,11 @@
 - Match socket notification names and payload fields at both ends.
 - Limit Python to calling PyiCloud and returning results or errors to `node_helper.js`. Let the helper translate those responses into the notifications the browser expects.
 - Write brief, precise comments explaining decisions, assumptions and non-obvious behaviour. Revise them when the code changes.
+- Document every function and method, including private helpers, callbacks and functions in tests and scripts.
+  State its purpose, what each input means and what it returns or yields. If it returns no value, describe
+  its effect. One sentence is enough when it covers all three. Follow the [Natural Docs function example](https://www.naturaldocs.org/getting_started/documenting_your_code/) for content.
+- Use JSDoc comments in JavaScript and PEP 257 docstrings in Python. For an inline callback or lambda,
+  place the description beside the expression.
 
 ## Template migration and licensing
 

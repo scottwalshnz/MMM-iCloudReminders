@@ -21,10 +21,12 @@ Module.register("MMM-iCloudReminders", {
     wrapUrl: false,
   },
 
+  /** @returns {string[]} Stylesheet filenames for MagicMirror to load for this module. */
   getStyles() {
     return ["MMM-iCloudReminders.css"]
   },
 
+  /** Initialise display state from this.config and schedule polling, or store a CONFIG error for getDom(). */
   start() {
     const {
       account, lists, initialDelayMs, refreshIntervalMs, showCompleted, sortOrder, maxReminders,
@@ -35,6 +37,7 @@ Module.register("MMM-iCloudReminders", {
     this.error = null
     this.pendingRequestId = null
     if (typeof account !== "string" || !account.trim() || selectors.length === 0
+      /** Return the trimmed selector string, or false for a non-string. An empty string fails validation. */
       || !selectors.every(selector => typeof selector === "string" && selector.trim())) {
       this.error = { code: "CONFIG", message: "Set an account alias and at least one list title or full ID." }
       return
@@ -91,30 +94,46 @@ Module.register("MMM-iCloudReminders", {
       return
     }
 
+    /** Request a refresh with this instance’s configured list and display options. */
     const tick = () => this.requestRefresh(account, selectors, showCompleted, sortOrder, maxReminders)
+    /** Start the periodic timer and request the first refresh when the initial delay expires. */
     setTimeout(() => {
       setInterval(tick, refreshIntervalMs)
       tick()
     }, initialDelayMs)
   },
 
+  /**
+   * Send a refresh to the helper and arm its watchdog if this instance has no pending read.
+   * @param {string} account - Alias from the host account map.
+   * @param {string[]} selectors - List titles or full IDs, in configured order.
+   * @param {boolean} showCompleted - Include finished reminders in the selection.
+   * @param {"manual"|"title"|"date"} sortOrder - Ranking to apply before selecting rows.
+   * @param {number} maxReminders - Maximum rows across all selected lists.
+   */
   requestRefresh(account, selectors, showCompleted, sortOrder, maxReminders) {
     if (this.pendingRequestId !== null) return
 
     // getRandomValues also works on mirrors served over plain HTTP.
     this.pendingRequestId = crypto.getRandomValues(new Uint32Array(4)).join("-")
     this.queueNoticeReceived = false
+    // Allow 90 seconds for the read, five for termination and five for delivery.
     this.armWatchdog(100_000)
     this.sendSocketNotification("ICLOUD_REMINDERS_REFRESH", {
       instanceId: this.identifier, requestId: this.pendingRequestId, account, lists: selectors, showCompleted, sortOrder, maxReminders,
     })
   },
 
+  /**
+   * Replace the pending request’s timer. Expiry records TIMEOUT and redraws the instance.
+   * @param {number} waitMs - Total milliseconds allowed from now, including any queue time.
+   */
   armWatchdog(waitMs) {
     clearTimeout(this.watchdog)
     const requestId = this.pendingRequestId
     // A large queue can exceed the browser's signed 32-bit timer limit.
     const delay = Math.min(waitMs, MAX_TIMER_DELAY_MS)
+    /** On expiry, rearm for any remaining delay or finish the matching request with a timeout. */
     this.watchdog = setTimeout(() => {
       if (this.pendingRequestId !== requestId) return
       if (delay < waitMs) {
@@ -126,6 +145,7 @@ Module.register("MMM-iCloudReminders", {
     }, delay)
   },
 
+  /** Clear the pending request and its timer, then redraw the instance. */
   finishRequest() {
     clearTimeout(this.watchdog)
     this.watchdog = null
@@ -133,6 +153,11 @@ Module.register("MMM-iCloudReminders", {
     this.updateDom()
   },
 
+  /**
+   * Apply a matching helper reply to this instance’s watchdog or display state.
+   * @param {string} notification - Socket message name identifying a queue notice, result or error.
+   * @param {object} payload - Instance and request IDs plus waitMs, {groups, listCount}, or {code, message}, respectively.
+   */
   socketNotificationReceived(notification, payload) {
     if (!this.pendingRequestId || payload?.instanceId !== this.identifier || payload.requestId !== this.pendingRequestId) return
     if (notification === "ICLOUD_REMINDERS_QUEUED") {
@@ -154,6 +179,7 @@ Module.register("MMM-iCloudReminders", {
     this.finishRequest()
   },
 
+  /** @returns {HTMLDivElement} A new reminder grid showing the current rows, loading or empty state, and any error. */
   getDom() {
     const wrapper = document.createElement("div")
     wrapper.className = "reminder-grid"

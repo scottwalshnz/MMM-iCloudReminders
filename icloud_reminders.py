@@ -18,6 +18,7 @@ class ReadError(Exception):
 
 
 def account_binding(alias):
+    """Look up alias in the host account map and return (Apple ID, absolute session path) as two strings."""
     try:
         bindings = json.loads(Path(os.environ["ICLOUD_REMINDERS_ACCOUNTS_FILE"]).read_text("utf-8"))
         if not isinstance(alias, str) or not isinstance(bindings, dict):
@@ -32,6 +33,7 @@ def account_binding(alias):
                 raise ReadError("CONFIG")
             directories[name] = Path(directory).resolve()
         directory = directories[alias]
+        # The helper queues by alias, so sharing a directory would allow concurrent session writes.
         if list(directories.values()).count(directory) != 1 or not directory.is_dir():
             raise ReadError("CONFIG")
         return bindings[alias]["appleId"], str(directory)
@@ -43,6 +45,7 @@ REF_FIELDS = ("id", "scope", "zoneName", "zoneOwner")
 
 
 def reminder_id(value):
+    """Return value as a 'Reminder/…' string, raising DATA for a non-string or empty ID."""
     if not isinstance(value, str):
         raise ReadError("DATA")
     raw_id = value.removeprefix("Reminder/")
@@ -52,6 +55,10 @@ def reminder_id(value):
 
 
 def reminder_url(row, owned_urls):
+    """Return the first URL in row.attachment_ids found in owned_urls, a map from full attachment ID to URL.
+
+    If none is listed, return the URL with the lowest ID in the map, or None for an empty map.
+    """
     for value in row.attachment_ids:
         full_id = value if value.startswith("Attachment/") else "Attachment/" + value
         if full_id in owned_urls:
@@ -61,18 +68,26 @@ def reminder_url(row, owned_urls):
 
 
 class ReadSession:
+    """Retain the discovered list models for one refresh's fetch command."""
+
     def __init__(self):
+        """Create an empty session ready for discovery."""
         self.request_key = None
         self.service = None
         self.models = {}
 
     def discover(self, alias):
+        """Open the saved session for account alias and cache its active list models.
+
+        Return {"lists": [...]} with a title and zone-aware ref for each selectable list.
+        """
         apple_id, directory = account_binding(alias)
         api = PyiCloudService(apple_id=apple_id, cookie_directory=directory, authenticate=False)
         status = api.get_auth_status()
         if status["requires_2fa"] or status["requires_2sa"]:
             raise ReadError("AUTH")
         if not status["authenticated"]:
+            # A failed connection can also produce this status. Reserve AUTH for an explicit challenge or credential error.
             raise ReadError("FETCH")
 
         service = api.reminders
@@ -90,6 +105,11 @@ class ReadSession:
         return {"lists": lists}
 
     def fetch(self, refs):
+        """Read refs, a nonempty list of zone-aware references returned by discover.
+
+        Return {"batches": [...]} in input order. Each batch contains its ref,
+        reminderIds in manual order, and the fetched reminder records.
+        """
         if not isinstance(refs, list) or not refs:
             raise ReadError("DATA")
         batches = []
@@ -105,6 +125,7 @@ class ReadSession:
                 raise ReadError("LIST")
             model = self.models[key]
             # The pinned client follows continuation pages for this exact zone and model.
+            # Include completed ancestors so the helper can determine an incomplete child's original depth.
             result = self.service.list_reminders(model, include_completed=True)
             urls_by_reminder = {}
             for attachment in result.attachments.values():
@@ -145,6 +166,12 @@ AUTH_ERRORS = (
 
 
 def reply_for(session, request):
+    """Apply a decoded request to the ReadSession that spans discovery and fetch.
+
+    The request supplies an account alias for discover or ordered refs for fetch.
+    Return its instanceId, requestId and op with either ok=True and lists or batches,
+    or ok=False and a public error code.
+    """
     header = {field: request[field] for field in ("instanceId", "requestId", "op")}
     if not all(isinstance(value, str) for value in header.values()):
         raise ValueError("invalid message identifiers")
@@ -171,6 +198,7 @@ def reply_for(session, request):
 
 
 def main():
+    """Exchange newline-delimited JSON on stdin and stdout, returning status 1 for malformed input or 0 on completion."""
     session = ReadSession()
     for line in sys.stdin.buffer:
         try:
