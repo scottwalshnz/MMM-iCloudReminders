@@ -13,7 +13,7 @@ Each browser instance requests the lists it displays. The shared helper answers 
 
 ## Account setup
 
-The mirror service runs `python3` from a Python 3.10 or later environment containing `pyicloud[cli]==2026.11.2`. `ICLOUD_REMINDERS_ACCOUNTS_FILE` points to a JSON file outside the web root. Each account has a public alias and its own persistent session directory. Only the mirror service user needs access to the file and directories. [PyiCloud release](https://pypi.org/project/pyicloud/2026.11.2/) · [FR-002](requirements.md#fr-002--independent-instances) · [AD-INT-002](architectural-decisions.md#ad-int-002--call-python-from-the-node-helper)
+The mirror service runs `python3` from a Python 3.11 or later environment containing `pyicloud[cli]==2026.11.2`. `ICLOUD_REMINDERS_ACCOUNTS_FILE` points to a JSON file outside the web root. Each account has a public alias and its own persistent session directory. Only the mirror service user needs access to the file and directories. [PyiCloud release](https://pypi.org/project/pyicloud/2026.11.2/) · [FR-002](requirements.md#fr-002--independent-instances) · [AD-INT-002](architectural-decisions.md#ad-int-002--call-python-from-the-node-helper)
 
 ```json
 {
@@ -21,15 +21,9 @@ The mirror service runs `python3` from a Python 3.10 or later environment contai
 }
 ```
 
-The CLI and adapter take turns owning a session directory. For first sign-in or renewal, run the following as the service user. On a running mirror, stop the helper and wait for its adapter to finish before using the CLI. Resume polling after the CLI exits. If two aliases point to the same resolved directory, a request for either reports `CONFIG` before Python opens it. [Session ownership](https://github.com/timlaing/pyicloud/blob/2026.11.2/docs/guides/compatibility.md#saved-state-permissions-and-ownership)
+The CLI and adapter take turns owning a session directory. For first sign-in, renewal and list discovery, stop polling and wait for the active adapter before using the CLI as the service user. Resume polling after the CLI exits. If two aliases point to the same resolved directory, a request for either reports `CONFIG` before Python opens it. [PyiCloud setup](pyicloud-setup.md) · [Session ownership](https://github.com/timlaing/pyicloud/blob/2026.11.2/docs/guides/compatibility.md#saved-state-permissions-and-ownership)
 
-```sh
-reminders_dir=/var/lib/mirror/reminders/home
-icloud auth login --username owner@example.com --session-dir "$reminders_dir"
-icloud reminders lists --username owner@example.com --session-dir "$reminders_dir" --format json
-```
-
-Complete any Apple challenge during login. Suppose the list output shows two entries titled `Home`, one with `scope: "private"` and `id: "List/A"`, the other with `scope: "shared"` and `id: "List/B"`. Set `config: { account: "home", lists: "List/B" }` to display the shared list. Use the full ID from the actual output. [NFR-003](requirements.md#nfr-003--installation-and-configuration-guidance) · [AD-DEP-001](architectural-decisions.md#ad-dep-001--pin-pyicloud-to-2026112) · [PyiCloud CLI guide](https://github.com/timlaing/pyicloud/blob/2026.11.2/docs/guides/cli.md)
+Suppose the list output shows two entries titled `Home`, one with `scope: "private"` and `id: "List/A"`, the other with `scope: "shared"` and `id: "List/B"`. Set `config: { account: "home", lists: "List/B" }` to display the shared list. Use the full ID from the actual output. [NFR-003](requirements.md#nfr-003--installation-and-configuration-guidance) · [AD-DEP-001](architectural-decisions.md#ad-dep-001--pin-pyicloud-to-2026112) · [PyiCloud CLI guide](https://github.com/timlaing/pyicloud/blob/2026.11.2/docs/guides/cli.md)
 
 ## Instance lifecycle and socket messages
 
@@ -95,16 +89,17 @@ sequenceDiagram
     break Discovery fails
         P-->>H: error code
         H->>P: Close stdin
+        P-->>H: child close
         H-->>B: ICLOUD_REMINDERS_ERROR
     end
     P-->>H: lists in discovery order
     H->>H: Resolve selectors and deduplicate routes
-    H->>P: fetch(refs)
+    H->>P: fetch(refs), then close stdin
     alt All selected lists load
-        P-->>H: batches for all refs
+        P-->>H: batches for all refs, then child close
         H-->>B: ICLOUD_REMINDERS_RESULT
-    else A read fails
-        P-->>H: error code
+    else The child reports a fetch failure
+        P-->>H: error code, then child close
         H-->>B: ICLOUD_REMINDERS_ERROR
     end
 ```
@@ -114,9 +109,9 @@ sequenceDiagram
 | `discover` | `account` | `ok: true`, `lists` in discovery order. Each descriptor contains `ref` and `title`. |
 | `fetch` | `refs`, the ordered array of resolved list references | `ok: true`, `batches`, exactly one per requested reference. Each batch contains `ref`, `reminderIds` and `reminders`. |
 
-A `ref` contains `id` (full `List/…`), `scope` (`private` or `shared`), `zoneName` (string) and `zoneOwner` (string or `null`). Compare the four values within the account. The same key identifies the discovered model, its returned batch and its display group, including when two lists share a title. Replies echo the three message identifiers. Failure replies contain `ok: false` and a `code`.
+A `ref` contains `id` (full `List/…`), `scope` (`private` or `shared`), `zoneName` (string) and `zoneOwner` (string or `null`). Compare the four values within the account. The same key identifies the discovered model and returned batch within the helper, including when two lists share a title. The result uses the original selector index to identify a group in the browser. Replies echo the three message identifiers. Failure replies contain `ok: false` and a `code`.
 
-If `discover` returns `ok: false`, the helper skips `fetch`, closes the child’s stdin and sends one `ICLOUD_REMINDERS_ERROR` with the adapter’s error code and the corresponding public message. It waits for the child’s `close` event before starting the next job for that account. On successful discovery, the helper closes stdin after sending `fetch` or as soon as it finds a selector it cannot resolve.
+If `discover` returns `ok: false`, the helper skips `fetch` and closes the child’s stdin. Once the child closes, the helper sends one `ICLOUD_REMINDERS_ERROR` with the adapter’s error code and the corresponding public message, and releases the account’s queue slot. On successful discovery, the helper closes stdin after sending `fetch` or as soon as it finds a selector it cannot resolve.
 
 The adapter finishes any complete command already read and exits on end of input. Success requires one valid final reply, a one-to-one match between requested references and returned batches, and the child’s `close` event with code zero. Node can still deliver stdout after `exit`. A failed read or unexpected exit discards the partial result. A malformed or extra frame stops the child. The helper sends just one terminal notification even if an error, timeout and `close` arrive in succession. [Node child-process events](https://nodejs.org/api/child_process.html#event-close)
 
@@ -146,7 +141,7 @@ Each batch carries the list’s `reminder_ids` in `reminderIds`. Normalise these
 | `completed`, `deleted` | Boolean values from the reminder model. |
 | `dueAt`, `allDay`, `timeZone` | ISO UTC timestamp from `due_date`, boolean `all_day`, and `time_zone`. An absent date or zone is `null`. |
 
-The helper maps failures to fixed public messages. `CONFIG` covers invalid settings or bindings, `LIST` covers unmatched or ambiguous selectors, `DATA` covers invalid frames or inconsistent records, and `FETCH` covers service or process failures. `AUTH` calls for sign-in on the host. `TIMEOUT` means the execution deadline or browser watchdog expired. Diagnostics use the request IDs, operation and category. Reminder text, session contents and raw exceptions stay out of public errors.
+The helper maps failures to fixed public messages. `CONFIG` covers invalid settings or bindings, `LIST` covers unmatched or ambiguous selectors, `DATA` covers invalid frames or inconsistent records, and `FETCH` covers service or process failures. `AUTH` calls for sign-in on the host. `TIMEOUT` means the execution deadline or browser watchdog expired. The adapter writes a generic diagnostic to stderr for malformed messages. The helper drains stderr and sends public socket errors with the instance ID, request ID, code and fixed message. Reminder text, session contents and raw exceptions stay out of public errors.
 
 ## From list records to display rows
 
@@ -209,7 +204,7 @@ Every key in this table belongs in the module’s `config` object. MagicMirror²
 | `refreshIntervalMs` | Time between refresh ticks, integer milliseconds from 1 to 2,147,483,647. | `900000` |
 | `showCompleted` | Include completed reminders, boolean. | `false` |
 | `sortOrder` | Selection order, `"manual"`, `"title"` or `"date"`. | `"manual"` |
-| `maxReminders` | Limit across all selected lists, non-negative safe integer. Zero yields an empty display on success. | `10` |
+| `maxReminders` | Limit across all selected lists, non-negative safe integer. With zero, a successful refresh shows “No incomplete reminders.” or “No reminders.” according to `showCompleted`. | `10` |
 | `showListTitles` | List headings, `true`, `false` or `"auto"`. Auto shows headings when two or more distinct lists are selected and hides them for one. | `"auto"` |
 | `showNotes` | Display available notes, boolean. | `true` |
 | `showUrl` | Display an available URL, boolean. | `true` |

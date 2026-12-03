@@ -4,7 +4,7 @@ MMM-iCloudReminders gives the mirror a read-only view of lists people manage in 
 
 ## Runtime and ownership
 
-The display browser can run on the mirror host or on another trusted screen. One Node helper serves all instances of this module on the MagicMirror² server. For each refresh it starts a local Python adapter. That process opens the saved iCloud session, keeps the discovered list models until retrieval finishes, then exits. [Runtime decision diagram](architectural-decisions.md#magicmirror-runtime) · [AD-INT-002](architectural-decisions.md#ad-int-002--call-python-from-the-node-helper)
+The display browser can run on the mirror host or on another trusted screen. One Node helper serves all instances of this module on the MagicMirror² server. Each refresh that reaches the front of its account queue starts a local Python adapter. The adapter opens the saved iCloud session, keeps the discovered list models until retrieval finishes, then exits. [Runtime decision diagram](architectural-decisions.md#magicmirror-runtime) · [AD-INT-002](architectural-decisions.md#ad-int-002--call-python-from-the-node-helper)
 
 ```mermaid
 flowchart TB
@@ -39,7 +39,7 @@ The account map stays on the host. The module socket accepts requests for its co
 
 Each alias names one Apple ID and one private session directory. The saved session is the credential for unattended reads. PyiCloud can update its files while reading reminders, so one process owns a directory at a time. The helper serves same-account requests in arrival order and gives each its full execution time once it reaches the front. Other accounts can refresh concurrently. The operator takes over the directory briefly for CLI sign-in or maintenance. [FR-002](requirements.md#fr-002--independent-instances) · [AD-INT-002](architectural-decisions.md#ad-int-002--call-python-from-the-node-helper) · [Account setup](design.md#account-setup) · [PyiCloud session ownership](https://github.com/timlaing/pyicloud/blob/2026.11.2/docs/guides/compatibility.md#saved-state-permissions-and-ownership)
 
-Within an account, several lists can share a title. The helper takes the first match in discovery order. A full list ID can also occur in more than one zone. The helper retains the list ID, scope, zone name and zone owner so Python can read the intended list. A repeated selection counts once at its first position. An unmatched selector or ambiguous full ID produces a refresh error. [FR-003](requirements.md#fr-003--list-selection) · [AD-DATA-001](architectural-decisions.md#ad-data-001--resolve-selectors-to-a-specific-icloud-list) · [PyiCloud shared-list routing](https://github.com/timlaing/pyicloud/blob/2026.11.2/docs/services/reminders.md#shared-list-routing)
+Within an account, several lists can share a title. The helper takes the first match in discovery order. A full list ID can also occur in more than one zone. The helper retains the list ID, scope, zone name and zone owner so Python can read the intended list. A repeated selection counts once at its first position. The browser uses that selector’s position to look up the group’s local list colour. An unmatched selector or ambiguous full ID produces a refresh error. [FR-003](requirements.md#fr-003--list-selection) · [AD-DATA-001](architectural-decisions.md#ad-data-001--resolve-selectors-to-a-specific-icloud-list) · [PyiCloud shared-list routing](https://github.com/timlaing/pyicloud/blob/2026.11.2/docs/services/reminders.md#shared-list-routing)
 
 ## From iCloud records to a mirror view
 
@@ -48,7 +48,7 @@ The adapter returns records from every selected list. The helper orders the elig
 ```mermaid
 flowchart LR
     F["Find depth<br/>and filter"] --> R["Rank across lists<br/>and apply one limit"]
-    R --> G["Group by list<br/>and parent"] --> B["Render at<br/>original depth"]
+    R --> G["Group by list<br/>and parent"] --> B["Render list colour<br/>and original depth"]
 ```
 
 In manual order the helper uses each list’s ordered reminder IDs. The pinned client’s raw reminder results can arrive in a different order. The device checks cover incomplete top-level reminders, two reordered sibling subtasks and a stationary completed subtask. With date sorting, a child can take the last place while its undated parent misses the cut. The helper preserves original depth so the browser can still indent the child correctly. [AD-DATA-002](architectural-decisions.md#ad-data-002--use-the-lists-id-sequence-for-manual-order) · [Selection algorithm](design.md#from-list-records-to-display-rows)
@@ -78,4 +78,4 @@ Each success clears the error and stale indication. An empty success also clears
 
 ## Installing the integration
 
-The host supplies PyiCloud 2026.11.2 with its CLI. The owner completes Apple’s sign-in on the host, and the module README explains setup and list selection. The design gives the worked example for two lists with the same title. A change to the pinned release calls for rechecking shared-list routing and manual order. [AD-DEP-001](architectural-decisions.md#ad-dep-001--pin-pyicloud-to-2026112) · [NFR-003](requirements.md#nfr-003--installation-and-configuration-guidance) · [Account setup and list discovery](design.md#account-setup)
+The mirror service uses Python 3.11 or later and PyiCloud 2026.11.2 with its CLI. The owner completes Apple’s sign-in in that environment. The README shows how to select one of two lists with the same title. A change to the pin calls for rechecking shared-list routing and manual order. [PyiCloud setup](pyicloud-setup.md) · [AD-DEP-001](architectural-decisions.md#ad-dep-001--pin-pyicloud-to-2026112) · [NFR-003](requirements.md#nfr-003--installation-and-configuration-guidance)

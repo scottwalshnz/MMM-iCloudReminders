@@ -8,7 +8,7 @@ The module provides a read-only view of iCloud lists. People add, edit and compl
 
 ### FR-002 — Independent instances
 
-The module supports multiple instances in one MagicMirror² configuration. Each instance requires credentials for one iCloud account and a selection of one or more lists. Every other module option has a default. Instances can use the same or different accounts. Each uses its own settings and displays results from its own selection.
+The module supports multiple instances in one MagicMirror² configuration. Each instance names one iCloud account by its host alias and selects one or more lists. The host holds the saved credentials for that alias. Every other module option has a default. Instances can use the same or different accounts. Each uses its own settings and displays results from its own selection.
 
 ### FR-003 — List selection
 

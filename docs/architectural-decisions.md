@@ -12,9 +12,11 @@
 ### AD-DEP-001 — Pin PyiCloud to 2026.11.2
 
 - **Context** — The installation instructions need a supported client release. [NFR-003](requirements.md#nfr-003--installation-and-configuration-guidance)
-- **Decision** — The module requires exactly `pyicloud==2026.11.2`. [PyPI release](https://pypi.org/project/pyicloud/2026.11.2/)
+- **Decision** — The module requires exactly `pyicloud[cli]==2026.11.2`. [PyPI release](https://pypi.org/project/pyicloud/2026.11.2/)
 - **Rationale** — Every installation uses the same code to interpret list IDs, parent links and due dates.
 - **Consequences** — The README or supporting Markdown includes a worked example using `icloud reminders lists` to find the full `List/…` ID of the intended list when two lists share a title. The example uses that ID as the list selector in the module configuration. Maintainers recheck list selection and reminder ordering when changing the pin.
+
+<a name="magicmirror-runtime"></a>
 
 ## MagicMirror² runtime
 
@@ -36,7 +38,7 @@ flowchart LR
 ### AD-RUN-001 — Route each refresh by instance ID
 
 - **Context** — Two instances can use the same account with different lists and refresh schedules. [FR-002](requirements.md#fr-002--independent-instances) · [FR-004](requirements.md#fr-004--fetch-timing)
-- **Decision** — Each instance runs its own refresh timer. Every request, result and error carries its MagicMirror² instance ID. The helper sends a complete selection once all lists selected by that instance have loaded. If any selected list fails to load, the helper sends a refresh error for that instance.
+- **Decision** — Each instance runs its own refresh timer. Every refresh message carries its MagicMirror² instance ID and the browser’s request ID. The helper sends a complete selection once all lists selected by that instance have loaded. If any selected list fails to load, the helper sends a refresh error for that instance.
 - **Rationale** — MagicMirror² shares one helper across instances and broadcasts its replies. A missing list can change which reminders fall within the instance’s display limit. [MagicMirror² Node helper guide](https://docs.magicmirror.builders/module-development/node-helper.html) · [FR-008](requirements.md#fr-008--display-limit)
 - **Consequences** — Each browser instance acts only on matching replies. On success it replaces its rows, clearing them for an empty selection. On failure it shows the error. If a previous complete selection exists, the instance keeps it on screen and marks it stale. The next success clears both indicators. [FR-013](requirements.md#fr-013--refresh-results) · [FR-014](requirements.md#fr-014--refresh-failure-and-recovery)
 
@@ -47,7 +49,7 @@ flowchart LR
 - **Context** — A selector starting with `List/` matches a full ID. Other strings select the first matching title in discovery order. [FR-003](requirements.md#fr-003--list-selection)
 - **Decision** — The helper resolves selectors within the instance’s account and retains the matched list’s ID, scope, zone name and zone owner for retrieval.
 - **Rationale** — Private and shared zones can contain the same ID. The discovered PyiCloud list model distinguishes them. [PyiCloud shared-list routing](https://github.com/timlaing/pyicloud/blob/2026.11.2/docs/services/reminders.md#shared-list-routing)
-- **Consequences** — An unmatched selector or ambiguous full ID produces a refresh error. Repeated selections of the same list count once, at its first configured position.
+- **Consequences** — An unmatched selector or ambiguous full ID produces a refresh error. Repeated selections of the same list count once, at its first configured position. The helper keeps that original selector position so the browser can apply the list’s colour.
 
 ### AD-DATA-002 — Use the list’s ID sequence for manual order
 

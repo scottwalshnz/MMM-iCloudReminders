@@ -1,6 +1,6 @@
 # MMM-iCloudReminders system context
 
-People who manage a list in Apple Reminders can glance at their mirror to see what still needs doing. MMM-iCloudReminders is a Magic Mirror module that provides a read-only view of one or more Reminders lists when it is stored in iCloud and sync is enabled for Reminders.
+People who manage a list in Apple Reminders can glance at their mirror to see what still needs doing. MMM-iCloudReminders is a MagicMirror² module that shows a read-only view of one or more lists synced through iCloud.
 
 ```mermaid
 flowchart TB
@@ -15,7 +15,7 @@ flowchart TB
     app -->|Syncs list changes| cloud
     module -->|Requests list via PyiCloud| cloud
     cloud -->|Returns reminders| module
-    module -->|Shows incomplete reminders| person
+    module -->|Shows incomplete reminders by default| person
 ```
 
 PyiCloud’s upstream maintainers develop the Python client library. The module project is responsible for integrating it and documenting how to install and configure it.
