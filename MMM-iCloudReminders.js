@@ -6,6 +6,7 @@ Module.register("MMM-iCloudReminders", {
   defaults: {
     account: null,
     lists: null,
+    listColors: {},
     initialDelayMs: 10_000,
     refreshIntervalMs: 900_000,
     showCompleted: false,
@@ -29,7 +30,7 @@ Module.register("MMM-iCloudReminders", {
   /** Initialise display state from this.config and schedule polling, or store a CONFIG error for getDom(). */
   start() {
     const {
-      account, lists, initialDelayMs, refreshIntervalMs, showCompleted, sortOrder, maxReminders,
+      account, lists, listColors, initialDelayMs, refreshIntervalMs, showCompleted, sortOrder, maxReminders,
       showListTitles, showNotes, showUrl, showDueDate, showDueTime, width, wrapNotes, wrapUrl,
     } = this.config
     const selectors = Array.isArray(lists) ? [...lists] : [lists]
@@ -42,6 +43,23 @@ Module.register("MMM-iCloudReminders", {
       this.error = { code: "CONFIG", message: "Set an account alias and at least one list title or full ID." }
       return
     }
+
+    const colorsPrototype = listColors !== null && typeof listColors === "object"
+      ? Object.getPrototypeOf(listColors)
+      : undefined
+    if ((colorsPrototype !== Object.prototype && colorsPrototype !== null)
+      /** Return true if this own key names an exact selector and its value is a browser-supported CSS colour. */
+      || !Reflect.ownKeys(listColors).every((key) => {
+        if (!selectors.includes(key)) return false
+        const color = listColors[key]
+        // A property that takes two colours rules out property-wide keywords such as inherit.
+        return typeof color === "string" && color.trim() && CSS.supports("color", color)
+          && CSS.supports("border-color", `${color} transparent`)
+      })) {
+      this.error = { code: "CONFIG", message: "Set listColors to an object mapping configured list selectors to CSS colours." }
+      return
+    }
+    this.selectors = selectors
 
     if (!Number.isInteger(initialDelayMs) || initialDelayMs < 0 || initialDelayMs > MAX_TIMER_DELAY_MS
       || !Number.isInteger(refreshIntervalMs) || refreshIntervalMs < 1 || refreshIntervalMs > MAX_TIMER_DELAY_MS) {
@@ -204,11 +222,14 @@ Module.register("MMM-iCloudReminders", {
       empty.textContent = this.config.showCompleted ? "No reminders." : "No incomplete reminders."
       wrapper.appendChild(empty)
     } else {
-      const { showListTitles, showNotes, showUrl, showDueDate, showDueTime, wrapNotes, wrapUrl } = this.config
+      const { listColors, showListTitles, showNotes, showUrl, showDueDate, showDueTime, wrapNotes, wrapUrl } = this.config
       const showHeading = showListTitles === true || (showListTitles === "auto" && this.listCount >= 2)
       for (const group of this.groups) {
         const list = document.createElement("div")
         list.className = "reminder-group"
+        // The helper keeps the first selector’s original index, even when a preceding group is absent.
+        const selector = this.selectors[group.selectorIndex]
+        if (Object.hasOwn(listColors, selector)) list.style.setProperty("--reminder-list-color", listColors[selector])
         if (showHeading && group.rows.length > 0) {
           const heading = document.createElement("div")
           heading.className = "list-title"

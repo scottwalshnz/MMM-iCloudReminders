@@ -135,11 +135,11 @@ function hierarchyRows(selected, byId) {
 
 /**
  * Select rows across lists, then lay them out by list and ancestry.
- * @param {object} data - Resolved lists in configured order and one fetched batch per list at the same index.
+ * @param {object} data - Resolved lists with their original selector indices and a fetched batch per list at the same resolved position.
  * @param {boolean} showCompleted - Include completed reminders when true.
  * @param {number} maxReminders - Maximum number of rows across all lists. Zero gives an empty result.
  * @param {"manual"|"title"|"date"} [sortOrder="manual"] - Ranking used to choose rows before grouping.
- * @returns {Array<{listTitle: string, rows: Array}>} Nonempty groups in configured list order, with parent-first display rows.
+ * @returns {Array<{listTitle: string, selectorIndex: number, rows: Array}>} Nonempty groups with original selector indices and parent-first display rows.
  */
 function selectGroups({ lists, batches }, showCompleted, maxReminders, sortOrder = "manual") {
   /** Return a map from full ID to reminder row for this batch, including hidden ancestors. */
@@ -159,7 +159,9 @@ function selectGroups({ lists, batches }, showCompleted, maxReminders, sortOrder
 
   const groups = []
   for (const [index, selected] of selectedByList.entries()) {
-    if (selected.length) groups.push({ listTitle: lists[index].title, rows: hierarchyRows(selected, records[index]) })
+    if (!selected.length) continue
+    const { title: listTitle, selectorIndex } = lists[index]
+    groups.push({ listTitle, selectorIndex, rows: hierarchyRows(selected, records[index]) })
   }
   return groups
 }

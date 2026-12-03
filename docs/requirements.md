@@ -26,7 +26,7 @@ The module shows only incomplete reminders when the completed-reminders option i
 
 ### FR-006 — Reminder hierarchy
 
-The module displays top-level reminders, children and grandchildren. It stops after these three levels. Each child appears one indentation step deeper than its parent. When both are selected, the child appears beneath its parent. If the parent misses the cut, the selected child keeps its original indentation. Displayed siblings follow the selected sort order.
+The module displays top-level reminders, children and grandchildren. It stops after these three levels. Each child appears one indentation step deeper than its parent, using the default step in [NFR-002](#nfr-002--css-customisation). When both are selected, the child appears beneath its parent. If the parent misses the cut, the selected child keeps its original indentation. Displayed siblings follow the selected sort order.
 
 ### FR-007 — Sort order
 
@@ -61,13 +61,23 @@ The module accepts a CSS width for the whole display, defaulting to `400px` and 
 
 The module provides separate wrapping options for notes and URLs, both defaulting to `false`. With wrapping off, the field truncates on one line at the same boundary as its title. With wrapping on, the full field continues beneath the title for as many lines as it needs, including an unbroken URL.
 
+### FR-015 — Per-list colour
+
+The optional `listColors` setting is a plain object and defaults to `{}`. Each own key matches the exact string of a configured selector, whether `lists` is a string or an array. Each value is a nonempty string the browser accepts as a CSS colour. For example, `lists: ["Errands", "List/B"]` with `listColors: {Errands: "#75beff", "List/B": "coral"}` assigns a colour to each selection. An invalid map, key or value shows a local `CONFIG` error before polling.
+
+The first selector resolving to a distinct list controls its colour, even when that selector has no colour entry. A later alias of that list has no effect. Two distinct lists with the same title can use different colours. A visible group uses its own colour when another selected group has no visible rows. Each instance can colour the same list differently.
+
+A list’s colour applies at every depth to its heading and all visible titles, notes, URLs, due dates and due times. [FR-009](#fr-009--list-headings) and [FR-010](#fr-010--reminder-fields) govern visibility. Rows keep their colour when headings are hidden. An uncoloured list uses the [NFR-001](#nfr-001--default-appearance) defaults. Field-specific CSS overrides and completed-title strike-through still apply.
+
 ### NFR-001 — Default appearance
 
-The module uses compact rows on the mirror’s black background. Reminder titles use bold white 15 px Roboto Condensed on a 20 px line. Dates and times use regular grey (`#999`) text. Notes and URLs use smaller grey text. A larger white heading and a small gap mark the start of each list when headings are visible.
+On the same mirror theme, titles and due fields increase from 15 to 16.5 CSS px, notes and URLs from 13 to 14.3 CSS px, and list headings from 18 to 21.6 CSS px. Without a configured list colour, headings and titles are white and details are grey (`#999`). Titles use bold Roboto Condensed on a 20 px line. Dates and times use regular weight. A small gap marks the start of each visible list heading.
+
+Loading, empty, error and stale text each use 1.10 times their own inherited baseline size. Apply each size increase once. Wrapped notes and URLs remain readable within the layout in FR-011 and FR-012.
 
 ### NFR-002 — CSS customisation
 
-The module lets the mirror owner style each displayed field independently in CSS, including the list title, reminder title, notes, URL, due date and due time. CSS also controls the indentation of children and grandchildren.
+The module lets the mirror owner style each displayed field independently in CSS, including the list title, reminder title, notes, URL, due date and due time. CSS also controls indentation on the shared text cell. The default step is `2em` per original depth level, giving offsets of 0, 2em and 4em for parents, children and grandchildren. A field-specific font change preserves alignment with the title.
 
 ## Refresh behaviour
 
@@ -83,4 +93,4 @@ The module shows an error on the affected instance if any selected list fails to
 
 ### NFR-003 — Installation and configuration guidance
 
-The module README (and/or supporting markdown files) explains how to install the module, configure access through PyiCloud and select the lists to display. It identifies required settings and gives the defaults for optional settings. A worked example shows how to find a list’s full ID and use it in the configuration when two lists share a title.
+The module README (and/or supporting markdown files) explains how to install the module, configure access through PyiCloud and select the lists to display. It identifies required settings and gives the defaults for optional settings. A worked example shows how to find a list’s full ID and use it in the configuration when two lists share a title. The README shows how to configure list colours and distinguishes the `2em` default indentation step from its `4em`-per-level example.

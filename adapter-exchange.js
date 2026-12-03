@@ -69,11 +69,11 @@ function sameRoute(left, right) {
 /**
  * @param {string[]} selectors - List titles or full IDs, in configured order.
  * @param {Array<{ref: object, title: string}>} discovered - Lists returned by the adapter in discovery order.
- * @returns {?Array<{ref: object, title: string}>} First match for each title or unique ID match, deduplicated by route. Returns null for a missing match or ambiguous ID.
+ * @returns {?Array<{ref: object, title: string, selectorIndex: number}>} First matching list per route with its original selector index, or null for a missing match or ambiguous ID.
  */
 function resolveLists(selectors, discovered) {
   const selected = []
-  for (const selector of selectors) {
+  for (const [selectorIndex, selector] of selectors.entries()) {
     let match
     if (selector.startsWith("List/")) {
       /** Return true if this discovered list has the requested full ID. */
@@ -86,7 +86,7 @@ function resolveLists(selectors, discovered) {
       if (!match) return null
     }
     /** Test whether a previously selected list uses the matched route. */
-    if (!selected.some(list => sameRoute(list.ref, match.ref))) selected.push(match)
+    if (!selected.some(list => sameRoute(list.ref, match.ref))) selected.push({ ...match, selectorIndex })
   }
   return selected
 }

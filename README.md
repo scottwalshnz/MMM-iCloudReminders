@@ -122,6 +122,7 @@ Setting `lists: "Errands"` selects the first list, pink. To display the blue lis
   config: {
     account: "home",
     lists: "List/00000000-0000-0000-0000-000000000002",
+    listColors: { "List/00000000-0000-0000-0000-000000000002": "coral" },
     initialDelayMs: 2000,
     refreshIntervalMs: 5000,
     showCompleted: true,
@@ -139,9 +140,9 @@ Setting `lists: "Errands"` selects the first list, pink. To display the blue lis
 },
 ```
 
-This example requests reminders after two seconds and checks every five seconds. Omit the timing options to use a 10-second delay and a 15-minute interval.
+This example displays the blue list from Apple Reminders in coral on the mirror. It requests reminders after two seconds and checks every five seconds. Omit the timing options to use a 10-second delay and a 15-minute interval.
 
-To show both lists in one instance, set `lists: ["Errands", "List/00000000-0000-0000-0000-000000000002"]`. Lists appear in the order selected. If several selectors identify the same list, its first position wins. By default, selecting two distinct lists shows headings for the groups with visible reminders, even if the limit leaves only one group on screen.
+To show both lists in one instance, set `lists: ["Errands", "List/00000000-0000-0000-0000-000000000002"]`. Lists appear in the order selected. Use the same selector strings as keys in `listColors`, such as `{ Errands: "#75beff", "List/00000000-0000-0000-0000-000000000002": "coral" }`. If several selectors identify the same list, the first sets its position and colour, even if that selector has no colour entry. Colour applies to the visible fields even when headings are hidden. By default, selecting two distinct lists shows headings for the groups with visible reminders, even if the limit leaves only one group on screen.
 
 ### Configuration options
 
@@ -149,6 +150,7 @@ To show both lists in one instance, set `lists: ["Errands", "List/00000000-0000-
 | --- | --- | --- | --- |
 | `account` | String | Required | Non-empty account alias from the host account map. |
 | `lists` | String or non-empty array of strings | Required | Each selector is a non-empty exact title or full ID. Selectors starting with `List/` match by ID. A title selects its first exact match in discovery order. An unmatched selector or an ID matching several lists gives a `LIST` error. |
+| `listColors` | Plain object | `{}` | Map exact configured selectors to CSS colour strings. An invalid map, key or colour shows a local `CONFIG` error. |
 | `initialDelayMs` | Integer | `10000` | Milliseconds before the first tick, from 0 to 2,147,483,647. |
 | `refreshIntervalMs` | Integer | `900000` | Milliseconds between ticks, from 1 to 2,147,483,647. |
 | `showCompleted` | Boolean | `false` | Include completed reminders and strike through their titles. |
@@ -165,11 +167,11 @@ To show both lists in one instance, set `lists: ["Errands", "List/00000000-0000-
 
 ### Reminder indentation
 
-The mirror displays parents, children and grandchildren. Each level adds one indentation step, even when a completed ancestor is hidden. The default step is `1em`. To double it, add this rule to your MagicMirror² `custom.css`.
+The mirror displays parents, children and grandchildren. Each level adds one indentation step, even when a completed ancestor is hidden. The default step is `2em` per level. To use a `4em` step instead, add this rule to your MagicMirror² `custom.css`.
 
 ```css
 .MMM-iCloudReminders {
-  --reminder-indent: 2em;
+  --reminder-indent: 4em;
 }
 ```
 
