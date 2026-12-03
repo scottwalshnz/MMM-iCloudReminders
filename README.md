@@ -61,7 +61,7 @@ Add a module entry to the `modules` array in MagicMirror²’s `config/config.js
 | `initialDelayMs` | Integer | `10000` | Milliseconds before the first tick, from 0 to 2,147,483,647. |
 | `refreshIntervalMs` | Integer | `900000` | Milliseconds between ticks, from 1 to 2,147,483,647. |
 | `showCompleted` | Boolean | `false` | Include completed reminders and strike through their titles. |
-| `sortOrder` | `"manual"`, `"title"` or `"date"` | `"manual"` | Use Apple Reminders order within each list, or rank all selected lists together by title or earliest due time before applying the limit. Date order uses the mirror’s time zone and places undated reminders last. |
+| `sortOrder` | `"manual"`, `"title"` or `"date"` | `"manual"` | `manual` visits lists in configured order and follows Apple Reminders order within each list, then appends reminders without a manual position in the order PyiCloud returns them. `title` and `date` rank all selected lists together before applying the limit. Date order uses the mirror’s time zone and places undated reminders last. |
 | `maxReminders` | Non-negative safe integer | `10` | Maximum number of reminders across all selected lists. Each parent and subtask counts separately. With zero, a successful refresh shows “No incomplete reminders.” or “No reminders.” according to `showCompleted`. |
 | `showListTitles` | `true`, `false` or `"auto"` | `"auto"` | Show or hide list headings. Auto shows headings when two or more distinct lists are selected. Only groups with visible reminders get a heading. |
 | `showNotes` | Boolean | `true` | Show available reminder notes beneath their titles. |

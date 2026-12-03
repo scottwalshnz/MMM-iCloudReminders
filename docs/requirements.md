@@ -30,7 +30,7 @@ The module displays top-level reminders, children and grandchildren. It stops af
 
 ### FR-007 — Sort order
 
-The module accepts three sort options. In `manual` (the default), it takes reminders in their Apple Reminders order from the first configured list before moving to the next. The other modes rank reminders across all selected lists. `title` sorts alphabetically. `date` sorts by due date and time, earliest first, with undated reminders last. Date sorting uses these values even when they are hidden.
+The module accepts three sort options. In `manual` (the default), the module ranks eligible reminders one list at a time in configured list order. Within each list, it ranks eligible reminders by their IDs’ first positions in the list’s manual order array, then appends any remaining eligible reminders in the order PyiCloud returns them. If the manual order array is empty, all eligible reminders in that list follow PyiCloud return order. The other modes rank reminders across all selected lists. `title` sorts alphabetically. `date` sorts by due date and time, earliest first, with undated reminders last. Date sorting uses these values even when they are hidden.
 
 ### FR-008 — Display limit
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 — 2026-12-04
+
+- Fix manual sorting when some or all manual positions are missing. Within each configured list, rank eligible reminders with a position first, then append the rest in the order PyiCloud returns them. If no positions are supplied, use that order for the whole list. The shared display limit applies across lists in configuration order.
+- Document manual sorting and the fallback in the configuration guide, requirements and design notes.
+- Upgrade development linting to ESLint 10 and update its JavaScript, CSS, Markdown and Stylistic packages and lockfile. Adjust the lint rules to preserve the existing JavaScript style and remove obsolete CSS suppressions. The lint toolchain requires Node.js 20.19 or later in the 20.x line, 22.13 or later in the 22.x line, or 24 and later.
+
 ## 0.1.0 — 2026-12-03
 
 Initial release for MagicMirror². [Setup guide](https://github.com/scottwalshnz/MMM-iCloudReminders/blob/v0.1.0/docs/pyicloud-setup.md) · [Configuration options](https://github.com/scottwalshnz/MMM-iCloudReminders/blob/v0.1.0/README.md#configuration-options) · [Screenshots](https://github.com/scottwalshnz/MMM-iCloudReminders/blob/v0.1.0/README.md#screenshots)

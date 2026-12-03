@@ -57,7 +57,7 @@
 .MMM-iCloudReminders .due-time,
 .MMM-iCloudReminders .reminder-notes,
 .MMM-iCloudReminders .reminder-url {
-  /* eslint-disable-next-line css/no-invalid-properties -- The renderer sets this property on coloured groups. */
+  /* The renderer sets --reminder-list-color on groups with a configured colour. */
   color: var(--reminder-list-color, #999);
   font-family: "Roboto Condensed", sans-serif;
   font-weight: 400;
@@ -66,7 +66,6 @@
 
 .MMM-iCloudReminders .list-title,
 .MMM-iCloudReminders .reminder-title {
-  /* eslint-disable-next-line css/no-invalid-properties -- The renderer sets this property on coloured groups. */
   color: var(--reminder-list-color, #fff);
   font-weight: 700;
 }
