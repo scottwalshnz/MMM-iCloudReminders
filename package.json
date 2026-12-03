@@ -1,7 +1,7 @@
 {
   "name": "mmm-icloudreminders",
-  "version": "1.0.0",
-  "description": "[Module description]",
+  "version": "0.1.0",
+  "description": "A read-only MagicMirror² module for displaying iCloud reminders.",
   "main": "MMM-iCloudReminders.js",
   "scripts": {
     "lint": "eslint",
@@ -10,17 +10,20 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+[GitHub url].git"
+    "url": "git+https://github.com/scottwalshnz/MMM-iCloudReminders.git"
   },
   "keywords": [
-    "template"
+    "magicmirror",
+    "magicmirror2",
+    "icloud",
+    "reminders"
   ],
-  "author": "[Author]",
+  "author": "Scott Walsh",
   "license": "GPL-3.0-or-later",
   "bugs": {
-    "url": "[GitHub url]/issues"
+    "url": "https://github.com/scottwalshnz/MMM-iCloudReminders/issues"
   },
-  "homepage": "[GitHub url]#readme",
+  "homepage": "https://github.com/scottwalshnz/MMM-iCloudReminders#readme",
   "devDependencies": {
     "@eslint/css": "^0.9.0",
     "@eslint/js": "^9.30.1",
