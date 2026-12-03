@@ -28,11 +28,13 @@ export default defineConfig([
         Module: "readonly",
       },
     },
-    plugins: { js, stylistic },
-    extends: ["js/recommended", "stylistic/recommended"],
+    plugins: { js, "@stylistic": stylistic },
+    extends: ["js/recommended", "@stylistic/recommended"],
     rules: {
       "@stylistic/brace-style": ["error", "1tbs", { allowSingleLine: true }],
       "@stylistic/comma-dangle": ["error", "only-multiline"],
+      // Allow grouped object properties and wrapped call arguments.
+      "@stylistic/list-style": ["error", { overrides: { ObjectExpression: "off", ObjectPattern: "off", CallExpression: "off" } }],
       "@stylistic/max-statements-per-line": ["error", { max: 2 }],
       "@stylistic/quotes": ["error", "double"]
     }
