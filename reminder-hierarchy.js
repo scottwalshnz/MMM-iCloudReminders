@@ -58,21 +58,20 @@ function effectiveDue({ dueAt, allDay, timeZone }) {
 }
 
 /**
- * Prepare one list’s eligible reminders for selection across lists.
+ * Rank one list’s eligible reminders by manual position, then append the rest in fetch order.
  * @param {Map} byId - All rows for this list keyed by reminder ID, including hidden ancestors.
  * @param {string[]} reminderIds - Full reminder IDs in Apple’s manual order.
  * @param {boolean} showCompleted - Include completed rows when true.
  * @param {number} listIndex - Zero-based position of this list in the configured selection.
- * @param {"manual"|"title"|"date"} sortOrder - Manual mode requires a position for every eligible row.
  * @returns {Array} Candidates carrying the row, original depth, due fields, list index and manual rank.
  */
-function rankList(byId, reminderIds, showCompleted, listIndex, sortOrder) {
+function rankList(byId, reminderIds, showCompleted, listIndex) {
   const depths = new Map()
   const eligible = new Map()
   for (const row of byId.values()) {
     if (row.deleted || (!showCompleted && row.completed)) continue
     const depth = originalDepth(row.id, byId, depths)
-    // Manual order requires a position for every eligible row. Missing positions come last on title or date ties within this list.
+    // A missing manual position sorts after the ordered IDs on title or date ties within this list.
     if (depth <= 2) eligible.set(row.id, { row, due: effectiveDue(row), depth, listIndex, manualRank: reminderIds.length })
   }
 
@@ -84,7 +83,7 @@ function rankList(byId, reminderIds, showCompleted, listIndex, sortOrder) {
     ranked.push(candidate)
     eligible.delete(id)
   }
-  if (sortOrder === "manual" && eligible.size > 0) throw readError("DATA")
+  // Removing ranked IDs leaves the remaining eligible reminders in fetch order.
   return [...ranked, ...eligible.values()]
 }
 
@@ -149,7 +148,7 @@ function selectGroups({ lists, batches }, showCompleted, maxReminders, sortOrder
   ))
   /** Return eligible candidates using this batch’s reminderIds and its index in the resolved list array. */
   const ranked = batches.flatMap(({ reminderIds }, index) =>
-    rankList(records[index], reminderIds, showCompleted, index, sortOrder),
+    rankList(records[index], reminderIds, showCompleted, index),
   )
   /** Return the sort comparison for left and right under this instance’s ranking mode. */
   if (sortOrder !== "manual") ranked.sort((left, right) => compareRank(left, right, sortOrder))

@@ -1,6 +1,6 @@
 {
   "name": "mmm-icloudreminders",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A read-only MagicMirror² module for displaying iCloud reminders.",
   "main": "MMM-iCloudReminders.js",
   "scripts": {
