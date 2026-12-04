@@ -49,7 +49,7 @@ cd ~/MagicMirror/modules/MMM-iCloudReminders
 git pull --ff-only
 ```
 
-## Configuration options
+## Configuration
 
 Add a module entry to the `modules` array in MagicMirror²’s `config/config.js`, then restart MagicMirror².
 
