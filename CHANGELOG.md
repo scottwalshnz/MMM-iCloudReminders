@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2 — 2026-12-04
+
+- Rename the README configuration heading so the MagicMirror² module directory can find both existing examples. The examples show a minimal setup and how to select a list by full ID when two lists share a title.
+- Add a draft 2020-12 configuration schema for all 16 module options. Editors can show required inputs, defaults, choices and numeric limits. The module still resolves iCloud lists and checks CSS values at runtime.
+- Declare the Node.js package format as CommonJS for the helper and its support files. ESLint continues to load its ES module configuration.
+- Update the development dependency `globals` to 17.15.0 and lock that version. A clean install from the lockfile passes lint with the other five direct lint dependencies at their existing versions.
+- Document the requirements for discoverable examples, editor support, the package format and reproducible linting.
+
 ## 0.1.1 — 2026-12-04
 
 - Fix manual sorting when some or all manual positions are missing. Within each configured list, rank eligible reminders with a position first, then append the rest in the order PyiCloud returns them. If no positions are supplied, use that order for the whole list. The shared display limit applies across lists in configuration order.
