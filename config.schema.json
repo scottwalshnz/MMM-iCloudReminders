@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MMM-iCloudReminders configuration",
+  "type": "object",
+  "required": [
+    "account",
+    "lists"
+  ],
+  "properties": {
+    "account": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "Alias for a saved iCloud account on the MagicMirror host."
+    },
+    "lists": {
+      "type": [
+        "string",
+        "array"
+      ],
+      "pattern": "\\S",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "description": "Exact list title or full List/ ID, or a non-empty array of titles and IDs."
+    },
+    "listColors": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "default": {},
+      "description": "Map each exact configured list selector to a browser-supported CSS colour."
+    },
+    "initialDelayMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647,
+      "default": 10000,
+      "description": "Delay in milliseconds before the first refresh."
+    },
+    "refreshIntervalMs": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647,
+      "default": 900000,
+      "description": "Time in milliseconds between refreshes."
+    },
+    "showCompleted": {
+      "type": "boolean",
+      "default": false,
+      "description": "Include completed reminders and strike through their titles."
+    },
+    "sortOrder": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "title",
+        "date"
+      ],
+      "default": "manual",
+      "description": "Order reminders by their list's manual order, title or due date."
+    },
+    "maxReminders": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "default": 10,
+      "description": "Maximum number of reminders to show across all selected lists."
+    },
+    "showListTitles": {
+      "type": [
+        "boolean",
+        "string"
+      ],
+      "enum": [
+        true,
+        false,
+        "auto"
+      ],
+      "default": "auto",
+      "description": "Show or hide list headings, or show them automatically when two or more distinct lists are selected."
+    },
+    "showNotes": {
+      "type": "boolean",
+      "default": true,
+      "description": "Show each reminder's notes when available."
+    },
+    "showUrl": {
+      "type": "boolean",
+      "default": true,
+      "description": "Show each reminder's URL when available."
+    },
+    "showDueDate": {
+      "type": "boolean",
+      "default": true,
+      "description": "Show each reminder's due date when available."
+    },
+    "showDueTime": {
+      "type": "boolean",
+      "default": false,
+      "description": "Show each reminder's due time when available."
+    },
+    "width": {
+      "type": "string",
+      "default": "400px",
+      "description": "CSS width of the display, capped by the available space."
+    },
+    "wrapNotes": {
+      "type": "boolean",
+      "default": false,
+      "description": "Wrap reminder notes across lines."
+    },
+    "wrapUrl": {
+      "type": "boolean",
+      "default": false,
+      "description": "Wrap reminder URLs across lines, including unbroken URLs."
+    }
+  }
+}
