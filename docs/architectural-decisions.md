@@ -67,6 +67,6 @@ In manual mode, visit lists in configured order. Within each list, use each elig
 ### AD-UI-001 — Give the date and time a content-sized column
 
 - **Context** — Titles, notes and URLs share the available width. The mirror owner can style each field independently. [Layout and appearance](requirements.md#layout-and-appearance)
-- **Decision** — The browser applies the instance’s configured width to a CSS Grid with a flexible text column and a right-aligned date/time column sized to its contents. Each field has its own CSS class. The browser marks completed rows with a class derived from the reminder’s completion flag.
+- **Decision** — The browser applies the instance’s configured width to a CSS Grid with a flexible text column and a content-sized date/time column with the due cell at its inline end. The grid aligns list headings and reminder text to the start of the text direction across regions. MagicMirror² positions the panel. Each field has its own CSS class. The browser marks completed rows with a class derived from the reminder’s completion flag.
 - **Rationale** — The browser sizes both columns as content changes, keeping titles, notes and URLs aligned.
 - **Consequences** — Hiding both date and time gives their space to the text. The browser applies the notes and URL wrap settings independently. CSS controls indentation and truncation. The default stylesheet distinguishes completed titles even when all optional fields are hidden. [FR-005](requirements.md#fr-005--completed-reminders)
