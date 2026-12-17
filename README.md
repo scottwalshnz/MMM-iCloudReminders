@@ -139,6 +139,16 @@ The mirror displays parents, children and grandchildren. Each level adds one ind
 }
 ```
 
+### Text alignment
+
+List headings and reminder text align to the left in English, regardless of where the module sits. To use the region’s text alignment, add this rule to your MagicMirror² `custom.css`.
+
+```css
+.MMM-iCloudReminders .reminder-grid {
+  text-align: inherit;
+}
+```
+
 ## Documentation
 
 - [System context](docs/system-context.md) shows how Apple Reminders, iCloud and MagicMirror² fit together.

@@ -75,6 +75,8 @@ On the same mirror theme, titles and due fields increase from 15 to 16.5 CSS px,
 
 Loading, empty, error and stale text each use 1.10 times their own inherited baseline size. Apply each size increase once. Wrapped notes and URLs remain readable within the layout in FR-011 and FR-012.
 
+By default, list headings, reminder titles, notes, URLs and loading, empty, error and stale messages align to the inline start in every region. This is the left edge for left-to-right text and the right edge for right-to-left text. Notes and URLs share their title’s indented edge. MagicMirror² controls panel placement. Due dates and times retain their separate column, right-aligned in English.
+
 ### NFR-002 — CSS customisation
 
 The module lets the mirror owner style each displayed field independently in CSS, including the list title, reminder title, notes, URL, due date and due time. CSS also controls indentation on the shared text cell. The default step is `2em` per original depth level, giving offsets of 0, 2em and 4em for parents, children and grandchildren. A field-specific font change preserves alignment with the title.

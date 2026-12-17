@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 — 2026-12-17
+
+- Align list headings, reminder titles, notes, URLs and status messages to the start of the text direction across MagicMirror² regions. The centre panel stays centred on screen, with left-aligned reminders in English. Subtasks retain their indentation and the date column stays at the right edge in English.
+- Document the alignment default and show how to restore inherited region alignment in MagicMirror² custom CSS.
+- Update the development lint dependency `@stylistic/eslint-plugin` from 6.0.1 to 6.1.0 and lock the new version.
+
 ## 0.1.2 — 2026-12-04
 
 - Rename the README configuration heading so the MagicMirror² module directory can find both existing examples. The examples show a minimal setup and how to select a list by full ID when two lists share a title.
