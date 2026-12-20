@@ -3,6 +3,7 @@
 import assert from "node:assert/strict"
 import { digest } from "../.github/scripts/base.mjs"
 import { allocate, imageChecks, manifestMediaType, publishReserved, reserve, reservedIndex } from "../.github/scripts/publication.mjs"
+import { completeHistory, matchAnonymous, observePublication, recoverAction } from "../.github/scripts/recovery.mjs"
 
 const plan = {
   selection: "transition", commit: "a".repeat(40), pin: "2026.11.2",
@@ -74,3 +75,43 @@ assert.throws(publishReserved.bind(null, { state }, pending, images, mockRegistr
 assert.deepEqual(writes, [])
 publishReserved({ state: { ...state, pending: disk } }, pending, images, mockRegistry)
 assert.deepEqual(writes, ["arm64", "amd64", first])
+
+const aliases = [{ tag: "wolfi-electron-v2.37.0", previous: null }, { tag: "wolfi-electron", previous: null }]
+const targetPending = { ...pending, selection: "target", intended: aliases }
+
+/** Return a complete tag lookup for the supplied permanent and alias digests. */
+function lookup(published, version = null, rolling = null) {
+  const refs = new Map([[first, published], [aliases[0].tag, version], [aliases[1].tag, rolling]])
+  return refs.get.bind(refs)
+}
+
+const indexDigest = pending.indexDigest
+const before = observePublication(targetPending, lookup(null))
+assert.equal(recoverAction(before, true), "restore")
+assert.equal(recoverAction(before, false), "abandoned")
+assert.throws(recoverAction.bind(null, before, undefined), /freshness/)
+const published = observePublication(targetPending, lookup(indexDigest))
+assert.equal(recoverAction(published, true), "verify")
+assert.equal(recoverAction(published, false), "abandoned")
+const partial = observePublication(targetPending, lookup(indexDigest, indexDigest))
+assert.equal(recoverAction(partial, true), "verify")
+assert.equal(recoverAction(partial, false), "version-only")
+const promoted = observePublication(targetPending, lookup(indexDigest, indexDigest, indexDigest))
+assert.equal(recoverAction(promoted, undefined), "success")
+const zeroAliases = { ...pending, intended: [] }
+assert.equal(recoverAction(observePublication(zeroAliases, lookup(indexDigest)), true), "verify")
+assert.throws(observePublication.bind(null, targetPending, lookup(indexDigest, null, indexDigest)), /out of order/)
+assert.throws(observePublication.bind(null, targetPending, lookup(null, indexDigest)), /out of order/)
+assert.throws(observePublication.bind(null, targetPending, lookup(indexDigest, digest("foreign"))), /Conflicting alias/)
+assert.throws(observePublication.bind(null, targetPending, lookup(digest("foreign"))), /permanent tag/)
+const settled = completeHistory({ ...state, pending: targetPending }, targetPending, "version-only", partial)
+assert.equal(settled.pending, null)
+assert.equal(settled.releases.length, 1)
+assert.deepEqual(settled.releases[0].aliases, partial.moved)
+assert.throws(completeHistory.bind(null, settled, targetPending, "success", promoted), /changed before completion/)
+assert.throws(matchAnonymous.bind(null, zeroAliases, null, null), /Missing anonymous result for arm64/)
+const arm = { arch: "arm64", index: indexDigest, child: reports.arm64.manifest.digest }
+const amd = { arch: "amd64", index: indexDigest, child: reports.amd64.manifest.digest }
+assert.throws(matchAnonymous.bind(null, zeroAliases, arm, null), /Missing anonymous result for amd64/)
+assert.throws(matchAnonymous.bind(null, zeroAliases, arm, { ...amd, index: digest("other") }), /Expected/)
+matchAnonymous(zeroAliases, arm, amd)
