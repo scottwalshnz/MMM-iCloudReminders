@@ -62,6 +62,16 @@ const mountProbe = [
   "    header = executable.read(20)",
   "assert header[:6] == b'\\x7fELF\\x02\\x01'",
   "assert int.from_bytes(header[18:20], 'little') == int(sys.argv[4])",
+  "from importlib.metadata import PackageNotFoundError, distribution",
+  "try:",
+  "    notice = distribution('pyicloud').read_text('licenses/LICENSE')",
+  "except (OSError, UnicodeError):",
+  "    notice = None",
+  "try:",
+  "    certifi = version('certifi')",
+  "except PackageNotFoundError:",
+  "    certifi = ''",
+  "print(('notice-present' if notice and notice.strip() else 'notice-missing') + ' ' + certifi)",
   "print(Path('/opt/magic_mirror/package.json').read_text())",
 ].join("\n")
 
@@ -141,7 +151,8 @@ async function probe(image, imageId, pin, arch, service, scratch) {
   try {
     const seed = ["run", "-T", "--rm", "--no-deps", "--entrypoint", "python3", "magicmirror", "-EB", "-c", mountProbe, pin]
     const raw = compose([...seed, service.uid, service.gid, arch === "arm64" ? "183" : "62"]).trim()
-    const [versions, ...packageJson] = raw.split("\n")
+    const [versions, sourceInfo, ...packageJson] = raw.split("\n")
+    const [notice, certifi] = sourceInfo.split(" ")
     const [python, pyicloud] = versions.split(" ")
     const magicmirror = JSON.parse(packageJson.join("\n")).version
     assert.match(magicmirror, /^\d+\.\d+\.\d+(?:[-+][0-9a-zA-Z.-]+)?$/)
@@ -149,7 +160,7 @@ async function probe(image, imageId, pin, arch, service, scratch) {
     const deadline = performance.now() + 90_000
     compose(["up", "-d", "--no-build", "--pull", "never", "magicmirror"], { timeout: 90_000 })
     await checkServer(compose, imageId, deadline)
-    return { magicmirror, pyicloud, python }
+    return { magicmirror, pyicloud, python, certifi, pyicloudNotice: notice === "notice-present" }
   } finally {
     compose(["down", "--timeout", "5"], { timeout: 25_000 })
   }
@@ -210,6 +221,7 @@ async function verify() {
   checkRuntime(base, loaded, service)
   console.log("Checking the " + arch + " environment, mounts and sample startup")
   const versions = await probe(image, loaded.Id, plan.pin, arch, service, scratch)
+  if (!versions.pyicloudNotice) console.warn("::warning::PyiCloud wheel licence notice is missing or unreadable")
   const after = statfsSync(output)
   const measurements = {
     archiveBytes: statSync(archive).size,
@@ -220,6 +232,7 @@ async function verify() {
   const report = {
     arch, commit: plan.commit, selection: plan.selection, inputs: plan.inputs,
     baseChild: plan.children[arch].digest, runId: Number(process.env.GITHUB_RUN_ID),
+    baseRevision: base.Config.Labels?.["org.opencontainers.image.revision"] ?? null,
     runAttempt: Number(process.env.GITHUB_RUN_ATTEMPT),
     versions, manifest: exported.descriptor, measurements,
     checks: ["archive", "runtime", "environment", "adapter", "mounts", "electron", "startup"],

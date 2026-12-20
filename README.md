@@ -24,6 +24,8 @@ MagicMirror² sends reminder text to every connected client using this module, s
 
 The module requires PyiCloud.
 
+For a prebuilt image with Python and PyiCloud included, follow [Docker Compose installation](docs/docker-installation.md).
+
 [PyiCloud Install and setup](docs/pyicloud-setup.md)
 
 Before installing PyiCloud, clone the repository into your MagicMirror² `modules` directory.
