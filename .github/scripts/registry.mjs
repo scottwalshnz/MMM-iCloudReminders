@@ -200,13 +200,18 @@ export function hasChild(manifest) {
   return true
 }
 
+/** Recognise the GHCR response for the owner-verified new package during initial setup. */
+export function missingSetupRepository(stderr) {
+  return /^Error response from registry: name unknown: repository name not known to registry$/m.test(String(stderr).trim())
+}
+
 /** Initialise the proven new package or confirm its previously created empty state without overwriting it. */
 export function initialiseHistory() {
   let known
   try {
     known = tags()
   } catch (error) {
-    if (!referenceMissing(error)) throw error
+    if (!referenceMissing(error) && !missingSetupRepository(error.stderr)) throw error
     known = new Set()
   }
   assert.ok(known.size === 0 || (known.size === 1 && known.has("state")), "Setup found unexpected package contents")
