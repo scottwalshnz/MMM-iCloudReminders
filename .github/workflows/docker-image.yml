@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: MagicMirror Docker image
+
+on:
+  pull_request:
+    branches: [devl, main]
+    paths: &image_paths
+      - requirements.txt
+      - docker/**
+      - icloud_reminders.py
+      - test/docker-*.mjs
+      - .github/scripts/**
+      - .github/workflows/docker-image.yml
+  push:
+    branches: [main]
+    paths: *image_paths
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    runs-on: ubuntu-24.04
+    outputs:
+      action: ${{ steps.select.outputs.action }}
+      candidate: ${{ steps.select.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.14.0'
+          enable-cache: false
+      - name: Check the lock
+        run: |
+          uv pip compile --universal --python-version 3.11 --generate-hashes requirements.txt -o docker/requirements.lock
+          git diff --exit-code -- docker/requirements.lock
+      - name: Select target validation only
+        id: select
+        run: |
+          node --input-type=module >> "$GITHUB_OUTPUT" <<'NODE'
+          import { choose, resolveInputs } from "./.github/scripts/select.mjs"
+          const request = { selection: "target", commit: process.env.GITHUB_SHA, validation: true }
+          const candidate = choose(request, undefined, resolveInputs.bind(null, request))
+          console.log("action=" + candidate.action)
+          console.log("candidate=" + JSON.stringify(candidate))
+          NODE
+  native:
+    needs: select
+    if: needs.select.outputs.action == 'validate' || needs.select.outputs.action == 'build'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - arch: amd64
+            runner: ubuntu-24.04
+    outputs:
+      version_arm64: ${{ steps.native.outputs.version_arm64 }}
+      version_amd64: ${{ steps.native.outputs.version_amd64 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          cache-binary: false
+      - name: Build and test the native image
+        id: native
+        env:
+          MM_ARCH: ${{ matrix.arch }}
+          MM_SELECTION: ${{ needs.select.outputs.candidate }}
+          MM_ARTIFACT_DIR: ${{ runner.temp }}/mm-image-${{ matrix.arch }}
+        run: node .github/scripts/native.mjs
+      - name: Upload the tested release image and its report
+        if: >-
+          needs.select.outputs.action == 'build'
+          && github.repository == 'scottwalshnz/MMM-iCloudReminders'
+          && github.ref == 'refs/heads/main'
+          && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mm-image-${{ matrix.arch }}
+          path: ${{ runner.temp }}/mm-image-${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+  compare:
+    needs: [select, native]
+    if: needs.select.outputs.action == 'validate' || needs.select.outputs.action == 'build'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require the same MagicMirror version on both platforms
+        env:
+          MM_ARM64_VERSION: ${{ needs.native.outputs.version_arm64 }}
+          MM_AMD64_VERSION: ${{ needs.native.outputs.version_amd64 }}
+          MM_SELECTION: ${{ fromJSON(needs.select.outputs.candidate).selection }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { compareVersions } from "./.github/scripts/native-proof.mjs"
+          const { MM_SELECTION, MM_ARM64_VERSION, MM_AMD64_VERSION } = process.env
+          console.log(compareVersions(MM_SELECTION, MM_ARM64_VERSION, MM_AMD64_VERSION))
+          NODE

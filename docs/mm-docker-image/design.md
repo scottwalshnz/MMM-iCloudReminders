@@ -57,7 +57,8 @@ Leave repository permissions unchanged. Set `contents: read` at workflow level. 
 | Job | Input and result |
 | --- | --- |
 | Select | Check the lock and apply the event and selection rules. Return a skip, recovery instruction or shared build inputs. |
-| Build and test | Run one matrix on `ubuntu-24.04-arm` and `ubuntu-24.04`. Each job tests its platform. Validation ends here. Release jobs upload separate OCI layouts and reports. |
+| Build and test | Run one matrix on `ubuntu-24.04-arm` and `ubuntu-24.04`. Each job tests its platform. Release jobs upload separate OCI layouts and reports. |
+| Compare | Require the two native MagicMirror² versions to match. For transition require 2.37.0. Read-only validation ends here. |
 | Publish | Match both reports to the selection and publish the exact tested manifests under one versioned index with [source links](#distribution). |
 | Verify | On fresh runners using the same matrix, pull the public index anonymously and return the digests and results for each platform. |
 | Promote | Match both results to the reservation, check freshness, update eligible aliases and record the outcome. |
