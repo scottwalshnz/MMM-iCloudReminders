@@ -51,7 +51,7 @@ export function describeArchive(archive, architecture) {
   assert.equal(dockerManifest.length, 1, "Expected one Docker compatibility manifest")
   assert.equal(dockerManifest[0].Config, "blobs/sha256/" + manifest.config.digest.slice(7))
   assert.deepEqual(dockerManifest[0].Layers, paths, "Docker and OCI layer paths differ")
-  return { descriptor, config, configDigest: manifest.config.digest, maxLayerBytes }
+  return { descriptor, config, configDigest: manifest.config.digest, configDescriptor: manifest.config, layers: manifest.layers, maxLayerBytes }
 }
 
 /** Require the loaded Docker image to match the verified exported config and ordered filesystem layers. */

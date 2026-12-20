@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict"
 import { digest } from "../.github/scripts/base.mjs"
-import { allocate, imageChecks, manifestMediaType, reserve, reservedIndex } from "../.github/scripts/publication.mjs"
+import { allocate, imageChecks, manifestMediaType, publishReserved, reserve, reservedIndex } from "../.github/scripts/publication.mjs"
 
 const plan = {
   selection: "transition", commit: "a".repeat(40), pin: "2026.11.2",
@@ -54,3 +54,23 @@ assert.throws(reserve.bind(null, request, occupied), /Permanent tag/)
 assert.throws(reserve.bind(null, { ...request, state: { releases: [], pending } }, missing), /pending release/)
 assert.throws(reserve.bind(null, { ...request, run: { ...run, runAttempt: 2 } }, missing), /run attempt/)
 assert.throws(reserve.bind(null, { ...request, plan: { ...plan, commit: "b".repeat(40) } }, missing), /Expected/)
+
+const writes = []
+/** Record a child write instead of publishing the test fixture. */
+function mockChild(image) {
+  writes.push(image.proof.descriptor.platform.architecture)
+}
+
+/** Check the published fixture bytes and record the permanent tag write. */
+function mockIndex(tag, bytes, previous) {
+  assert.equal(previous, null)
+  assert.equal(tag, first)
+  writes.push(tag)
+  return digest(bytes)
+}
+const mockRegistry = { pushChild: mockChild, writeIndex: mockIndex }
+const images = { arm64: { proof: { descriptor: reports.arm64.manifest } }, amd64: { proof: { descriptor: reports.amd64.manifest } } }
+assert.throws(publishReserved.bind(null, { state }, pending, images, mockRegistry), /not recorded/)
+assert.deepEqual(writes, [])
+publishReserved({ state: { ...state, pending: disk } }, pending, images, mockRegistry)
+assert.deepEqual(writes, ["arm64", "amd64", first])

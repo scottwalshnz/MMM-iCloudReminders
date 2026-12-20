@@ -126,3 +126,16 @@ export function reservedIndex(pending) {
   assert.equal(digest(index), pending.indexDigest, "Reserved index bytes changed")
   return index
 }
+
+/** Write the tested child manifests and the permanent index only after the exact reservation is recorded. */
+export function publishReserved(snapshot, pending, images, registry) {
+  assert.deepEqual(snapshot.state.pending, pending, "The intended reservation is not recorded")
+  const index = reservedIndex(pending)
+  for (const arch of architectures) {
+    assert.deepEqual(images[arch].proof.descriptor, pending.reports[arch].manifest, "Artifact no longer matches the reservation")
+  }
+  for (const arch of architectures) {
+    registry.pushChild(images[arch])
+  }
+  assert.equal(registry.writeIndex(pending.tag, index, null), pending.indexDigest)
+}
