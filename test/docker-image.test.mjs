@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict"
 import { digest, readPin, resolveBase, transitionPin, upstream } from "../.github/scripts/base.mjs"
+import { choose, resolveInputs } from "../.github/scripts/select.mjs"
 
 const mediaType = "application/vnd.oci.image.manifest.v1+json"
 const amd64 = { mediaType, digest: digest("AMD64"), size: 601, platform: { os: "linux", architecture: "amd64" } }
@@ -56,4 +57,68 @@ for (const [manifests, error] of [
     return index(manifests)
   }
   assert.throws(resolveBase.bind(null, target, malformed), error)
+}
+
+/** Return a new resolved candidate, optionally changing one build input or its source commit. */
+function candidate(change = {}, commit = "a".repeat(40)) {
+  return {
+    commit,
+    inputs: {
+      baseDigest: resolved.baseDigest,
+      dockerfileHash: digest("Dockerfile"),
+      lockHash: digest("Lock"),
+      ...change,
+    },
+  }
+}
+
+/** Return a valid fresh history with no reservations or releases. */
+function emptyHistory() {
+  return { releases: [], pending: null }
+}
+
+/** Return a new history with later unrelated and incomplete attempts after the target's success. */
+function history(pending = null) {
+  const first = candidate()
+  const later = candidate({ baseDigest: digest("Later") })
+  return {
+    pending,
+    releases: [
+      { selection: "target", outcome: "success", inputs: first.inputs },
+      { selection: "transition", outcome: "success", inputs: later.inputs },
+      { selection: "target", outcome: "abandoned", inputs: later.inputs },
+      { selection: "target", outcome: "version-only", inputs: later.inputs },
+    ],
+  }
+}
+
+/** Simulate a truncated history missing its reservation field. */
+function truncatedHistory() {
+  return { releases: history().releases }
+}
+
+/** Supply fixture bytes for the root client pin and both build inputs. */
+function readInput(path) {
+  if (path === "requirements.txt") return "pyicloud[cli]==2026.11.2\n"
+  if (path === "docker/Dockerfile") return Buffer.from("Dockerfile")
+  if (path === "docker/requirements.lock") return Buffer.from("Lock")
+  assert.fail("Unexpected input file " + path)
+}
+
+const pinnedInputs = resolveInputs({ selection: "target", commit: "a".repeat(40) }, readInput, readFixture)
+assert.equal(pinnedInputs.pin, transitionPin)
+assert.equal(pinnedInputs.baseReference, resolved.baseReference)
+assert.deepEqual(pinnedInputs.children, resolved.children)
+assert.deepEqual(pinnedInputs.inputs, candidate().inputs)
+assert.equal(choose(target, emptyHistory, candidate).action, "build")
+assert.equal(choose(target, history, candidate).action, "skip")
+assert.equal(choose(target, history, candidate.bind(null, {}, "b".repeat(40))).action, "skip")
+assert.equal(choose({ ...target, force: true }, history, candidate).action, "build")
+assert.equal(choose({ ...target, validation: true }, unused, candidate).action, "validate")
+assert.equal(choose({ ...target, force: true }, history.bind(null, { selection: "target" }), unused).action, "resume")
+assert.throws(choose.bind(null, { ...target, force: true }, history.bind(null, { selection: "transition" }), unused), /pending/)
+assert.throws(choose.bind(null, { ...target, force: true }, truncatedHistory, unused), /history/)
+assert.throws(choose.bind(null, { ...target, force: "false" }, unused, unused), /boolean/)
+for (const key of ["baseDigest", "dockerfileHash", "lockHash"]) {
+  assert.equal(choose(target, history, candidate.bind(null, { [key]: digest(key) })).action, "build")
 }
