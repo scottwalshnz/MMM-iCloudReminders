@@ -7,11 +7,13 @@ on:
       selection:
         type: choice
         required: true
-        options: [setup, transition]
-        default: transition
+        options: [target, transition]
+        default: target
       force:
         type: boolean
         default: false
+  schedule:
+    - cron: '17 3 * * 2'
   pull_request:
     branches: [devl, main]
     paths: &image_paths
@@ -42,6 +44,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.14.0'
@@ -51,16 +54,16 @@ jobs:
           uv pip compile --universal --python-version 3.11 --generate-hashes requirements.txt -o docker/requirements.lock
           git diff --exit-code -- docker/requirements.lock
       - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
-        if: github.event_name == 'workflow_dispatch' && inputs.selection != 'setup'
+        if: github.event_name != 'pull_request'
         with:
           version: '1.5.0'
           token: ''
-      - name: Select the validation or manual release action
+      - name: Select the validation or release action
         id: select
         env:
           MM_REQUEST: ${{ inputs.selection }}
           MM_FORCE: ${{ inputs.force }}
-          MM_AUTOMATION: "false"
+          MM_AUTOMATION: "true"
           MM_PREVIOUS_SHA: ${{ github.event.before }}
         run: node .github/scripts/select-ci.mjs
   native:
@@ -135,9 +138,9 @@ jobs:
       ${{ !cancelled()
       && github.repository == 'scottwalshnz/MMM-iCloudReminders'
       && github.ref == 'refs/heads/main'
-      && github.event_name == 'workflow_dispatch'
+      && (github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'schedule')
       && needs.select.result == 'success'
-      && (needs.select.outputs.action == 'setup' || needs.select.outputs.action == 'resume'
+      && (needs.select.outputs.action == 'resume'
       || (needs.select.outputs.action == 'build' && needs.native.result == 'success' && needs.compare.result == 'success')) }}
     runs-on: ubuntu-24.04
     permissions:
@@ -156,9 +159,9 @@ jobs:
         with:
           version: '1.5.0'
           token: ''
-      - name: Handle setup and decide recovery before requesting artifacts
+      - name: Decide recovery before requesting artifacts
         id: prepare
-        if: needs.select.outputs.action != 'build'
+        if: needs.select.outputs.action == 'resume'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           MM_SELECTION: ${{ needs.select.outputs.candidate }}
@@ -241,7 +244,7 @@ jobs:
       ${{ !cancelled()
       && github.repository == 'scottwalshnz/MMM-iCloudReminders'
       && github.ref == 'refs/heads/main'
-      && github.event_name == 'workflow_dispatch'
+      && (github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'schedule')
       && needs.publish.result == 'success'
       && needs.verify.result == 'success' }}
     runs-on: ubuntu-24.04
