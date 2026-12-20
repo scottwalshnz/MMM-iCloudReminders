@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import assert from "node:assert/strict"
+import { missingSetupRepository } from "../.github/scripts/registry.mjs"
 import { digest } from "../.github/scripts/base.mjs"
 import { allocate, imageChecks, manifestMediaType, publishReserved, reserve, reservedIndex } from "../.github/scripts/publication.mjs"
 import { completeHistory, matchAnonymous, observePublication, recoverAction } from "../.github/scripts/recovery.mjs"
@@ -115,3 +116,7 @@ const amd = { arch: "amd64", index: indexDigest, child: reports.amd64.manifest.d
 assert.throws(matchAnonymous.bind(null, zeroAliases, arm, null), /Missing anonymous result for amd64/)
 assert.throws(matchAnonymous.bind(null, zeroAliases, arm, { ...amd, index: digest("other") }), /Expected/)
 matchAnonymous(zeroAliases, arm, amd)
+
+assert.ok(missingSetupRepository("Error response from registry: name unknown: repository name not known to registry\n"))
+assert.equal(missingSetupRepository("Error response from registry: unauthorized"), false)
+assert.equal(missingSetupRepository("404 Not Found"), false)
