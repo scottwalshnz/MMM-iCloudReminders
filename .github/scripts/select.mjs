@@ -52,3 +52,19 @@ export function choose({ selection, validation = false, force = false }, readSta
   if (unchanged && !force) return { selection, action: "skip" }
   return { ...candidate, selection, action: "build" }
 }
+
+/** Choose validation, manual setup or a release using the workflow's explicit activation setting. */
+export function routeFor({ event, automation, selection }, imageInputsChanged) {
+  if (event === "workflow_dispatch") {
+    if (selection === "setup") {
+      assert.ok(!automation, "Registry setup is retired")
+      return { selection, validation: false }
+    }
+    assert.ok(selection === "transition" || (automation && selection === "target"), "Unsupported manual release selection")
+    return { selection, validation: false }
+  }
+  if (automation && (event === "schedule" || (event === "push" && imageInputsChanged()))) {
+    return { selection: "target", validation: false }
+  }
+  return { selection: "target", validation: true }
+}

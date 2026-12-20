@@ -1,22 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
-import { appendFileSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { architectures } from "./base.mjs"
-import { matchReports, publishReserved, reserve, sourceRepository } from "./publication.mjs"
+import { matchReports, publishReserved, reserve } from "./publication.mjs"
 import { archiveSource, login, pushChild, readHistory, tagDigest, tags, verifyArtifact, writeHistory, writeIndex } from "./registry.mjs"
 import { sourceDescription } from "./sources.mjs"
-
-/** Return the public GitHub main commit without credentials or a mutable local ref. */
-function mainTip() {
-  const lines = execFileSync("git", ["ls-remote", "--exit-code", sourceRepository + ".git", "refs/heads/main"], { encoding: "utf8" })
-  const [commit, ref] = lines.trim().split("\t")
-  assert.equal(ref, "refs/heads/main")
-  assert.match(commit, /^[a-f0-9]{40}$/)
-  return commit
-}
+import { announceVerification, mainTip, trustRelease } from "./release-context.mjs"
 
 /** Read an optional list of known required source files that need an archive in this release. */
 function requiredCopies() {
@@ -32,9 +23,7 @@ function requiredCopies() {
 
 /** Verify both build reports, reserve state and upload the permanent index from trusted main. */
 async function publish() {
-  assert.equal(process.env.GITHUB_REPOSITORY, "scottwalshnz/MMM-iCloudReminders")
-  assert.equal(process.env.GITHUB_REF, "refs/heads/main")
-  assert.notEqual(process.env.GITHUB_EVENT_NAME, "pull_request")
+  trustRelease()
   const plan = JSON.parse(process.env.MM_SELECTION)
   assert.equal(plan.action, "build")
   assert.equal(plan.commit, process.env.GITHUB_SHA)
@@ -83,7 +72,7 @@ async function publish() {
   assert.equal(mainTip(), plan.commit, "The source commit has moved during reservation")
   publishReserved(written, pending, images, { pushChild, writeIndex })
   console.log(pending.tag + " at " + pending.indexDigest)
-  appendFileSync(process.env.GITHUB_OUTPUT, "verify=true\nindex_digest=" + pending.indexDigest + "\n")
+  announceVerification(written)
 }
 
 await publish()

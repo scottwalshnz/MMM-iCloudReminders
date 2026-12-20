@@ -177,3 +177,43 @@ export async function archiveSource({ url }) {
     rmSync(directory, { recursive: true, force: true })
   }
 }
+
+/** Match a missing reference only from a specific response after the intended registry was reached. */
+function referenceMissing(error) {
+  const stderr = String(error.stderr ?? "")
+  return /(?:MANIFEST_UNKNOWN|NAME_UNKNOWN)\b/i.test(stderr)
+    || (stderr.includes(repository) && /\b(?:404 Not Found|not found)\b/i.test(stderr))
+}
+
+/** Return whether a verified native manifest already exists in the authorised repository. */
+export function hasChild(manifest) {
+  let found
+  try {
+    found = describe(repository + "@" + manifest.digest)
+  } catch (error) {
+    if (referenceMissing(error)) return false
+    throw error
+  }
+  assert.equal(found.digest, manifest.digest)
+  assert.equal(found.size, manifest.size)
+  assert.equal(found.mediaType, manifest.mediaType)
+  return true
+}
+
+/** Initialise the proven new package or confirm its previously created empty state without overwriting it. */
+export function initialiseHistory() {
+  let known
+  try {
+    known = tags()
+  } catch (error) {
+    if (!referenceMissing(error)) throw error
+    known = new Set()
+  }
+  assert.ok(known.size === 0 || (known.size === 1 && known.has("state")), "Setup found unexpected package contents")
+  const expected = { releases: [], pending: null }
+  if (known.has("state")) {
+    assert.deepEqual(readHistory().state, expected, "Setup must preserve existing release history")
+  } else {
+    writeHistory(expected, null)
+  }
+}

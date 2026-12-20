@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict"
 import { digest, readPin, resolveBase, transitionPin, upstream } from "../.github/scripts/base.mjs"
-import { choose, resolveInputs } from "../.github/scripts/select.mjs"
+import { choose, resolveInputs, routeFor } from "../.github/scripts/select.mjs"
 
 const mediaType = "application/vnd.oci.image.manifest.v1+json"
 const amd64 = { mediaType, digest: digest("AMD64"), size: 601, platform: { os: "linux", architecture: "amd64" } }
@@ -122,3 +122,21 @@ assert.throws(choose.bind(null, { ...target, force: "false" }, unused, unused), 
 for (const key of ["baseDigest", "dockerfileHash", "lockHash"]) {
   assert.equal(choose(target, history, candidate.bind(null, { [key]: digest(key) })).action, "build")
 }
+
+/** Simulate a main push that contains a release input change. */
+function changed() {
+  return true
+}
+
+/** Simulate a main push that contains workflow changes only. */
+function workflowOnly() {
+  return false
+}
+
+assert.deepEqual(routeFor({ event: "push", automation: false }, unused), { selection: "target", validation: true })
+assert.deepEqual(routeFor({ event: "pull_request", automation: true }, unused), { selection: "target", validation: true })
+assert.deepEqual(routeFor({ event: "push", automation: true }, workflowOnly), { selection: "target", validation: true })
+assert.deepEqual(routeFor({ event: "push", automation: true }, changed), { selection: "target", validation: false })
+assert.deepEqual(routeFor({ event: "schedule", automation: true }, unused), { selection: "target", validation: false })
+assert.throws(routeFor.bind(null, { event: "workflow_dispatch", automation: false, selection: "target" }, unused), /Unsupported/)
+assert.throws(routeFor.bind(null, { event: "workflow_dispatch", automation: true, selection: "setup" }, unused), /retired/)
