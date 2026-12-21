@@ -1,6 +1,18 @@
 # Changelog
 
+## 0.1.5 — 2026-12-22
+
+- Update the PyiCloud client and CLI from 2026.11.2 to 2026.12.1. Reinstall the pinned client on the host or choose an image with the matching version. The module remains read-only and keeps its existing handling of reminders without a manual position.
+- Include the [upstream fix for #571](https://github.com/timlaing/pyicloud/pull/578). When PyiCloud creates a top-level reminder in a manually sorted list, it appends the new ID to the existing order. The client also tries a direct query for shared lists before falling back to the shared zone’s history.
+- Retire the fixed MagicMirror² 2.37.0 Transition build and the manual build selector. All new images follow `karsten13/magicmirror:wolfi-electron`. Keep the working image locally for offline rollback.
+- Use `requirements.txt` as the sole PyiCloud pin. Generate one hashed Python lock per workflow attempt instead of maintaining a second file in Git. Both native runners verify the same lock before installing. Compatible indirect dependencies can change between builds. The image keeps its lock at `/tmp/requirements.lock`.
+- Publish on Dockerfile or pin changes on `main`, on the weekly schedule and on manual runs on `main`. Extend offline checks for release triggers, invalid pins, lock integrity on both platforms, mismatched client versions and image tags.
+- Separate host setup from [MagicMirrorOS installation](docs/docker-installation.md). Explain how to keep the selected image across restarts, connect an account, update the mounted module independently and restore a working pair offline.
+- Update ESLint from 10.16.0 to 10.17.0. The development lockfile updates `eslint-scope` and `@types/estree` and removes `esrecurse` and its types.
+
 ## 0.1.4 — 2026-12-21
+
+- [Publisher fix #17](https://github.com/scottwalshnz/MMM-iCloudReminders/pull/17) ships in this tag. Release the runner’s local reference after the anonymous ARM64 pull so Docker can verify AMD64 against the same index.
 
 - Add an optional MagicMirror² Docker image for Linux ARM64 and AMD64. It includes Electron, Python and the PyiCloud 2026.11.2 client and CLI. The image installs hash-locked dependencies in an isolated environment and keeps the upstream service user and startup settings. Existing module settings and reminder behaviour stay the same.
 - Offer two builds. `transition` keeps MagicMirror² 2.37.0 on a fixed upstream image. `target` follows the upstream Wolfi Electron image and builds every Tuesday at 03:17 UTC and when the Dockerfile, dependency lock or PyiCloud pin changes on `main`.

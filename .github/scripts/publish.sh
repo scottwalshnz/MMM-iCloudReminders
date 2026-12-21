@@ -3,7 +3,6 @@
 set -euo pipefail
 [[ $GITHUB_REPOSITORY == scottwalshnz/MMM-iCloudReminders && $GITHUB_REF == refs/heads/main ]] || exit 1
 [[ $GITHUB_EVENT_NAME =~ ^(push|schedule|workflow_dispatch)$ ]] || exit 1
-[[ $SELECTION == target || ($SELECTION == transition && $GITHUB_EVENT_NAME == workflow_dispatch) ]] || exit 1
 repo=https://github.com/$GITHUB_REPOSITORY
 image=ghcr.io/scottwalshnz/mm-with-pyicloud
 cd "$RUNNER_TEMP"
@@ -26,7 +25,7 @@ for arch in arm64 amd64; do
 done
 version=$(jq -er '.version' <<< "$ARM")
 client=$(jq -er '.client' <<< "$ARM")
-tag=wolfi-electron-v$version-pyicloud-$client-$SELECTION-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
+tag=wolfi-electron-v$version-pyicloud-$client-target-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
 check_main
 printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 unset GITHUB_TOKEN
@@ -89,14 +88,12 @@ docker --config "$anonymous" pull --platform linux/arm64 "$image@$digest"
 # The classic Docker store binds one local image ID to each index digest.
 docker --config "$anonymous" image rm "$image@$digest"
 docker --config "$anonymous" pull --platform linux/amd64 "$image@$digest"
-if [[ $SELECTION == target ]]; then
-  upstream=$(docker buildx imagetools inspect --raw karsten13/magicmirror:wolfi-electron | sha256sum)
-  [[ $BASE == "karsten13/magicmirror@sha256:${upstream%% *}" ]] || exit 1
-  check_main
-  oras tag "$image@$digest" wolfi-electron || echo "::warning::Tag write uncertain, checking public digest"
-  rolling=$(DOCKER_CONFIG="$anonymous" oras resolve "$image:wolfi-electron") || { echo "Rolling digest unknown"; exit 1; }
-  echo "Observed rolling digest: $rolling"
-  [[ $rolling == "$digest" ]] || exit 1
-fi
-printf 'Verified %s from %s using %s\n\n%s:%s\n\n%s@%s\n' \
-  "$SELECTION" "$GITHUB_SHA" "$BASE" "$image" "$tag" "$image" "$digest" >> "$GITHUB_STEP_SUMMARY"
+upstream=$(docker buildx imagetools inspect --raw karsten13/magicmirror:wolfi-electron | sha256sum)
+[[ $BASE == "karsten13/magicmirror@sha256:${upstream%% *}" ]] || exit 1
+check_main
+oras tag "$image@$digest" wolfi-electron || echo "::warning::Tag write uncertain, checking public digest"
+rolling=$(DOCKER_CONFIG="$anonymous" oras resolve "$image:wolfi-electron") || { echo "Rolling digest unknown"; exit 1; }
+echo "Observed rolling digest: $rolling"
+[[ $rolling == "$digest" ]] || exit 1
+printf 'Verified target from %s using %s\n\n%s:%s\n\n%s@%s\n' \
+  "$GITHUB_SHA" "$BASE" "$image" "$tag" "$image" "$digest" >> "$GITHUB_STEP_SUMMARY"

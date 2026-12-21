@@ -78,4 +78,4 @@ Each success clears the error and stale indication. An empty success also clears
 
 ## Installing the integration
 
-The mirror service uses Python 3.11 or later and PyiCloud 2026.11.2 with its CLI. The owner completes Apple’s sign-in in that environment. The README shows how to select one of two lists with the same title. A change to the pin calls for rechecking shared-list routing and manual order. [PyiCloud setup](pyicloud-setup.md) · [AD-DEP-001](architectural-decisions.md#ad-dep-001--pin-pyicloud-to-2026112) · [NFR-003](requirements.md#nfr-003--installation-and-configuration-guidance)
+The mirror service uses Python 3.11 or later and the [pinned PyiCloud client](../requirements.txt) with its CLI. The owner completes Apple’s sign-in in that environment. The README shows how to select one of two lists with the same title. A change to the pin calls for rechecking shared-list routing and manual order. [PyiCloud setup](pyicloud-setup.md) · [AD-DEP-001](architectural-decisions.md#ad-dep-001--pin-pyicloud-in-requirementstxt) · [NFR-003](requirements.md#nfr-003--installation-and-configuration-guidance)

@@ -13,9 +13,9 @@ function hash(bytes) {
 }
 
 const base = "{\"manifests\":[{\"platform\":{\"os\":\"linux\",\"architecture\":\"arm64\"}},{\"platform\":{\"os\":\"linux\",\"architecture\":\"amd64\"}}]}\n"
-const fixed = "1de4dec6fd5e1f05bfcf77a60d78907510d7c0def51889c15f4966df627efb8e"
-const pin = "pyicloud[cli]==2026.11.2"
-const report = { version: "2.37.0", client: "2026.11.2", attempt: "2", certifi: "2026.10.1", recipe: "" }
+const client = "2099.1.7"
+const pin = "pyicloud[cli]==" + client
+const report = { version: "2.40.0", client, attempt: "2", certifi: "2026.10.1", recipe: "" }
 const arm = { ...report, child: "sha256:" + hash("child1"), hash: hash("arm64") }
 const amd = { ...report, child: "sha256:" + hash("child2"), hash: hash("amd64") }
 const index = JSON.stringify({ manifests: [
@@ -28,10 +28,19 @@ const stub = `#!/usr/bin/env bash
 set -eu
 echo "$0 $*" >> calls
 case "$(basename "$0") $*" in
-  "git diff "*) echo "$CHANGED" ;;
+  "git diff "*) if [[ -n "$CHANGED" && " $* " == *" $CHANGED "* ]]; then echo "$CHANGED"; fi ;;
   "git ls-remote "*) [[ ! -f public.json || -z "$LATE_TIP" ]] || TIP=$LATE_TIP
     printf '%s\\trefs/heads/main\\n' "$TIP" ;;
   "docker buildx imagetools inspect --raw "*) printf '%s' "$UPSTREAM" ;;
+  "uv pip compile --universal --python-version 3.11 --generate-hashes requirements.txt")
+    printf 'pyicloud==%s --hash=sha256:%s\\n' "$(cut -d= -f3 requirements.txt)" "$WHEEL_HASH" ;;
+  "dpkg --print-architecture") echo "$ARCH" ;;
+  "docker pull --platform "*) ;;
+  "docker image inspect "*) echo '[{"Config":{"User":"node"}}]' ;;
+  "docker buildx build "*)
+    [[ $(sha256sum "\${!#}/requirements.lock" | cut -d' ' -f1) == "$LOCK_SHA" ]] || exit 99
+    echo verified-context >> calls
+    exit 86 ;;
   "docker login "*) cat >/dev/null ;;
   "docker buildx imagetools create "*) ;;
   "docker --config "*)
@@ -60,7 +69,11 @@ esac
 function run(script, overrides = {}, success = true) {
   const dir = mkdtempSync(join(tmpdir(), "mm-image-"))
   try {
-    for (const name of ["docker", "oras", "git", "curl"]) writeFileSync(join(dir, name), stub, { mode: 0o700 })
+    const bin = join(dir, "bin")
+    mkdirSync(bin)
+    for (const name of ["docker", "oras", "git", "curl", "uv", "dpkg", "sudo"]) writeFileSync(join(bin, name), stub, { mode: 0o700 })
+    mkdirSync(join(dir, "docker"))
+    writeFileSync(join(dir, "docker", "Dockerfile"), "FROM scratch\n")
     for (const arch of ["amd64", "arm64"]) {
       const folder = join(dir, "image-" + arch + "-2")
       mkdirSync(folder)
@@ -69,11 +82,11 @@ function run(script, overrides = {}, success = true) {
     writeFileSync(join(dir, "requirements.txt"), overrides.PIN ?? pin)
     for (const name of ["calls", "outputs"]) writeFileSync(join(dir, name), "")
     const env = {
-      PATH: dir + ":" + process.env.PATH, RUNNER_TEMP: dir, GITHUB_OUTPUT: join(dir, "outputs"),
+      PATH: bin + ":" + process.env.PATH, WHEEL_HASH: hash("wheel"), RUNNER_TEMP: dir, TMPDIR: dir, GITHUB_OUTPUT: join(dir, "outputs"),
       GITHUB_STEP_SUMMARY: join(dir, "outputs"), GITHUB_ACTOR: "test", GITHUB_TOKEN: "fixture",
       GITHUB_REF: "refs/heads/main", GITHUB_REPOSITORY: "scottwalshnz/MMM-iCloudReminders",
       GITHUB_RUN_ID: "17", GITHUB_RUN_ATTEMPT: "2", GITHUB_SHA: "abcdef", TIP: "abcdef", LATE_TIP: "",
-      GITHUB_EVENT_NAME: "workflow_dispatch", SELECTION: "target", BEFORE: "123", CHANGED: "",
+      GITHUB_EVENT_NAME: "workflow_dispatch", BEFORE: "123", CHANGED: "",
       BASE: "karsten13/magicmirror@sha256:" + hash(base), UPSTREAM: base,
       ARM: JSON.stringify(arm), AMD: JSON.stringify(amd), INDEX: index, FAIL_PULL: "", FAIL_REMOVE: "",
       ROLLING: "sha256:" + hash(index), TAG_ERROR: "no", COPY_MODE: "", KNOWN_TAG: "", ...overrides,
@@ -89,14 +102,39 @@ function run(script, overrides = {}, success = true) {
   }
 }
 
-assert.ok(run("select", { GITHUB_EVENT_NAME: "schedule" }).outputs.includes(hash(base)))
+const weekly = run("select", { GITHUB_EVENT_NAME: "schedule" })
+assert.ok(weekly.outputs.includes(hash(base)))
+assert.match(weekly.outputs, /release=true/)
+assert.equal(weekly.calls.split("inspect --raw karsten13/magicmirror:wolfi-electron").length, 2)
 for (const event of ["pull_request", "push"]) {
   assert.match(run("select", { GITHUB_EVENT_NAME: event }).outputs, /release=false/)
 }
-assert.match(run("select", { GITHUB_EVENT_NAME: "push", CHANGED: "docker/Dockerfile" }).outputs, /release=true/)
+for (const CHANGED of ["docker/Dockerfile", "requirements.txt"]) {
+  assert.match(run("select", { GITHUB_EVENT_NAME: "push", CHANGED }).outputs, /release=true/)
+}
+assert.match(run("select", { GITHUB_EVENT_NAME: "push", CHANGED: ".github/scripts/native.sh" }).outputs, /release=false/)
 const devl = { GITHUB_REF: "refs/heads/devl" }
 assert.match(run("select").outputs, /release=true/)
-assert.match(run("select", devl).outputs, /release=false/)
+const candidate = run("select", devl)
+assert.match(candidate.outputs, /release=false/)
+assert.equal(candidate.calls.match(/uv pip compile/g)?.length, 1)
+assert.equal(/^client=(.+)$/m.exec(candidate.outputs)[1], client)
+assert.ok(candidate.outputs.includes("lock_sha=" + hash("pyicloud==" + client + " --hash=sha256:" + hash("wheel") + "\n")))
+const plan = {
+  CLIENT: client, ATTEMPT: report.attempt,
+  LOCK_B64: /^lock=(.+)$/m.exec(candidate.outputs)[1], LOCK_SHA: /^lock_sha=(.+)$/m.exec(candidate.outputs)[1],
+}
+// Stop at the Docker build boundary after checking the generated lock in each native context.
+for (const ARCH of ["arm64", "amd64"]) {
+  const native = run("native", { ...plan, ARCH }, false)
+  assert.ok(native.calls.includes("docker buildx build --platform linux/" + ARCH + " "))
+  assert.match(native.calls, /verified-context/)
+  assert.doesNotMatch(native.calls, /uv pip compile/)
+}
+assert.doesNotMatch(run("native", { ...plan, ARCH: "arm64", LOCK_SHA: hash("bad") }, false).calls, /docker buildx build/)
+for (const PIN of ["pyicloud==" + client, "pyicloud[cli]>=1.0.0", pin + "\nextra", "pyicloud[cli]==1..2"]) {
+  assert.equal(run("select", { PIN }, false).calls, "")
+}
 for (const invalid of [
   { ...devl, GITHUB_EVENT_NAME: "push", CHANGED: "docker/Dockerfile" },
   { ...devl, GITHUB_EVENT_NAME: "schedule" },
@@ -104,23 +142,18 @@ for (const invalid of [
   { GITHUB_REF: "refs/tags/devl" },
   { GITHUB_REF: "refs/heads/other" },
 ]) assert.equal(run("select", invalid, false).calls, "")
-run("select", { PIN: pin + "0" }, false)
 run("select", { UPSTREAM: "{\"manifests\":[]}" }, false)
-// The real transition digest must reject the synthetic index, even with a matching client.
-for (const ref of [devl, { GITHUB_REF: "refs/heads/main" }]) {
-  assert.ok(run("select", { ...ref, SELECTION: "transition" }, false).calls.includes("@sha256:" + fixed))
-}
-assert.equal(run("select", { SELECTION: "transition", PIN: pin + "0" }, false).calls, "")
-
 const target = run("publish")
-assert.match(target.outputs, /wolfi-electron-v2\.37\.0-pyicloud-2026\.11\.2-target-17-2/)
+const buildTag = "wolfi-electron-v" + report.version + "-pyicloud-" + client + "-target-17-2"
+assert.ok(target.outputs.includes(buildTag))
+assert.ok(target.calls.includes("docker buildx imagetools create -t ghcr.io/scottwalshnz/mm-with-pyicloud:" + buildTag + " "))
+assert.ok(target.calls.includes("https://pypi.org/project/pyicloud/" + client + "/#files"))
 const published = "ghcr.io/scottwalshnz/mm-with-pyicloud@sha256:" + hash(index)
 for (const arch of ["amd64", "arm64"]) assert.ok(target.calls.includes("pull --platform linux/" + arch + " " + published))
 assert.ok(target.calls.includes("image rm " + published))
 assert.ok(target.calls.includes("oras tag " + published + " wolfi-electron"))
 assert.match(target.calls, /pull --platform linux\/arm64 .*\n.*image rm .*\n.*pull --platform linux\/amd64 .*[\s\S]*oras tag .* wolfi-electron/)
 assert.doesNotMatch(run("publish", { FAIL_REMOVE: "yes" }, false).calls, /pull --platform linux\/amd64|oras tag/)
-assert.doesNotMatch(run("publish", { SELECTION: "transition", BASE: "karsten13/magicmirror@sha256:" + fixed }).calls, /oras tag/)
 const moved = run("publish", { LATE_TIP: "other" }, false)
 assert.match(moved.calls, /pull --platform linux\/amd64/)
 assert.doesNotMatch(moved.calls, /oras tag/)
@@ -132,6 +165,7 @@ for (const override of [
   { ARM: JSON.stringify({ ...arm, attempt: "1" }) },
   { AMD: JSON.stringify({ ...amd, hash: arm.hash }) },
   { AMD: JSON.stringify({ ...amd, version: "2.38.0" }) },
+  { AMD: JSON.stringify({ ...amd, client: "2099.1.8" }) },
 ]) {
   assert.doesNotMatch(run("publish", override, false).calls, /oras cp|docker login|oras tag/)
 }

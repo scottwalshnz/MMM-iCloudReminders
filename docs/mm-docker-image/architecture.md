@@ -16,10 +16,10 @@ flowchart LR
     mounts["Local module, configuration and private mounts"] --> compose
 ```
 
-- **Workflow** selects the [transition or target base](design.md#workflow-entry-points) once. Validation and release runs share the same build and tests.
+- **Workflow** resolves the [upstream base](design.md#build-and-test) and [Python dependencies](design.md#dependency-and-image-contract) once per attempt. Validation and release runs share the same build and tests.
 - **Native runners** each build and test their platform without package write access. Pull requests and manual `devl` runs end after the version comparison.
-- **Publisher** combines the tested manifests, checks anonymous access and updates rolling for a current target only. Standard GitHub and Docker tools handle artefacts, authentication and registry operations.
-- **Mirror owner** pins the public index digest in `MM_IMAGE` and keeps the previous image locally. A new publication leaves the running mirror unchanged.
+- **Publisher** combines the tested manifests, checks anonymous access and updates the rolling tag only while the base and commit remain current. Standard GitHub and Docker tools handle artefacts, authentication and registry operations.
+- **Mirror owner** pins the public index digest in the [Compose override](../docker-installation.md#install-the-module-and-image) and keeps the previous image locally. A new publication leaves the running mirror unchanged.
 
 ## Runtime boundary
 

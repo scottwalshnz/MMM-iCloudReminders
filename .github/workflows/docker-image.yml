@@ -4,11 +4,6 @@ name: MagicMirror Docker image
 on:
   workflow_dispatch:
     inputs:
-      selection:
-        type: choice
-        required: true
-        options: [target, transition]
-        default: target
       retain_arm64:
         description: Keep the devl ARM64 image for a local trial (public download, one day)
         type: boolean
@@ -31,14 +26,14 @@ on:
 permissions:
   contents: read
 
-env:
-  SELECTION: ${{ inputs.selection || 'target' }}
-
 jobs:
   select:
     runs-on: ubuntu-24.04
     outputs:
       base: ${{ steps.plan.outputs.base }}
+      client: ${{ steps.plan.outputs.client }}
+      lock: ${{ steps.plan.outputs.lock }}
+      lock_sha: ${{ steps.plan.outputs.lock_sha }}
       release: ${{ steps.plan.outputs.release }}
       attempt: ${{ steps.plan.outputs.attempt }}
     steps:
@@ -47,14 +42,11 @@ jobs:
         with: {persist-credentials: false, fetch-depth: 0}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with: {version: '0.14.0', enable-cache: false}
-      - name: Check the lock and select one base
+      - name: Resolve one base and Python lock for both platforms
         id: plan
         env:
           BEFORE: ${{ github.event.before }}
-        run: |
-          uv pip compile --universal --python-version 3.11 --generate-hashes requirements.txt -o docker/requirements.lock
-          git diff --exit-code -- docker/requirements.lock
-          bash .github/scripts/select.sh
+        run: bash .github/scripts/select.sh
 
   native:
     needs: select
@@ -76,6 +68,9 @@ jobs:
         id: test
         env:
           ARCH: ${{ matrix.arch }}
+          CLIENT: ${{ needs.select.outputs.client }}
+          LOCK_B64: ${{ needs.select.outputs.lock }}
+          LOCK_SHA: ${{ needs.select.outputs.lock_sha }}
           BASE: ${{ needs.select.outputs.base }}
           ATTEMPT: ${{ needs.select.outputs.attempt }}
         run: bash .github/scripts/native.sh
