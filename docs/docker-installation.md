@@ -4,9 +4,9 @@ Use the MagicMirror² image from the [project package](https://github.com/scottw
 
 ## Select an image and mount the module
 
-Choose a [workflow run](https://github.com/scottwalshnz/MMM-iCloudReminders/actions/workflows/docker-image.yml) on `main` with a successful `publish` job and a verified index digest in its summary. Validation alone publishes no image. The `transition` selection keeps MagicMirror² 2.37.0 and PyiCloud 2026.11.2. The `target` selection follows the upstream Wolfi Electron image. Only a verified, current target updates `wolfi-electron`.
+Choose a [workflow run](https://github.com/scottwalshnz/MMM-iCloudReminders/actions/workflows/docker-image.yml) on `main` with a successful `publish` job and a verified index digest in its summary. Validation alone publishes no image. The Target image follows the upstream Wolfi Electron image. Only a verified, current target updates `wolfi-electron`.
 
-Each published build has its own tag, `wolfi-electron-v<M>-pyicloud-<P>-<selection>-<run_id>-<run_attempt>`, where M and P are the installed versions. Existing numbered images such as `wolfi-electron-v2.37.0-pyicloud-2026.11.2-r1` and the old version tags remain available. Inspect the full image reference with `docker buildx imagetools inspect`. Match its index digest to the successful run summary and pin it in your Compose project's `.env`.
+Each published build has its own tag, `wolfi-electron-v<M>-pyicloud-<P>-target-<run_id>-<run_attempt>`, where M and P are the installed versions. Earlier [tags and digests](mm-docker-image/design.md#retention) remain available. Inspect the full image reference with `docker buildx imagetools inspect`. Match its index digest to the successful run summary and pin it in your Compose project's `.env`.
 
 ```dotenv
 MM_IMAGE=ghcr.io/scottwalshnz/mm-with-pyicloud@sha256:<published-index-hex>
@@ -43,8 +43,8 @@ To roll back, restore the previous digest and recreate the service. For offline 
 
 Find source links in the image description and the project repository at the release commit. The image retains upstream notices. The release lock lists the exact Python dependencies, with matching versions on PyPI.
 
-The workflow builds a target every Tuesday and when image inputs change on `main`. For a missed build, choose **Run workflow** on `main` and select `target`. Re-enable a disabled schedule in GitHub Actions. Choose `transition` for a manual rebuild of the fixed version.
+The workflow builds a target every Tuesday and when image inputs change on `main`. For a missed build, choose **Run workflow** on `main`. Re-enable a disabled schedule in GitHub Actions.
 
-To verify either selection before release, choose **Run workflow** on `devl`. Both native jobs and `compare` must pass and `publish` must be skipped. The optional [ARM64 trial download](mm-docker-image/design.md#native-checks) is public to signed-in readers for up to one day. Leave it off for routine checks.
+To verify the image before release, choose **Run workflow** on `devl`. Both native jobs and `compare` must pass and `publish` must be skipped. The optional [ARM64 trial download](mm-docker-image/design.md#native-checks) is public to signed-in readers for up to one day. Leave it off for routine checks.
 
-After a failure, correct the cause and start a fresh run on the same branch with the same selection. Both platforms must rebuild together. Ignore tags from incomplete runs. Keep the current digest until you choose to upgrade. [Transition support and retention](mm-docker-image/design.md#retention) remain independent of weekly releases.
+After a failure, correct the cause and start a fresh run on the same branch. Both platforms must rebuild together. Ignore tags from incomplete runs. Keep the current digest until you choose to upgrade.

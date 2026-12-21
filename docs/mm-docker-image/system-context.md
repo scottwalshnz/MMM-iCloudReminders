@@ -2,7 +2,7 @@
 
 Mirror owners can use MMM-iCloudReminders without building a container or installing Python. The public image includes MagicMirror², Electron, Python and the PyiCloud client and CLI.
 
-The [Transition Version](requirements.md#fr-000--transition-version) keeps MagicMirror² 2.37.0 available on demand. The [target](requirements.md#fr-001--rolling-base) follows the upstream Wolfi Electron image. Publishing either version leaves installed mirrors on their chosen digest.
+The [Target image](requirements.md#fr-001--rolling-base) follows the upstream Wolfi Electron image. Publishing a new build leaves installed mirrors on their chosen digest.
 
 ```mermaid
 flowchart LR
@@ -14,7 +14,7 @@ flowchart LR
         distribution["Publishes MagicMirror² with PyiCloud"]
     end
 
-    maintainer -->|Selects supported versions| distribution
+    maintainer -->|Reviews dependency updates| distribution
     upstream -->|Supply software, metadata and notices| distribution
     distribution -->|Image, notices and source links| owner
     upstream -->|Versioned source| owner

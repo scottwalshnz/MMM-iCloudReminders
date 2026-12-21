@@ -4,11 +4,6 @@ name: MagicMirror Docker image
 on:
   workflow_dispatch:
     inputs:
-      selection:
-        type: choice
-        required: true
-        options: [target, transition]
-        default: target
       retain_arm64:
         description: Keep the devl ARM64 image for a local trial (public download, one day)
         type: boolean
@@ -30,9 +25,6 @@ on:
 
 permissions:
   contents: read
-
-env:
-  SELECTION: ${{ inputs.selection || 'target' }}
 
 jobs:
   select:

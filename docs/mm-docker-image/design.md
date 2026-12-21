@@ -1,6 +1,6 @@
 # MagicMirror² Docker image design
 
-One workflow builds, tests and publishes both [supported versions](requirements.md#supported-versions). See the [installation guide](../docker-installation.md) for digest selection and rollback.
+One workflow builds, tests and publishes the [Target image](requirements.md#fr-001--rolling-base). See the [installation guide](../docker-installation.md) for digest selection and rollback.
 
 ## File responsibilities
 
@@ -27,20 +27,20 @@ Build from `karsten13/magicmirror@<base-index-digest>`. Install the locked wheel
 | Push to `main` changing the Dockerfile, lock or root pin | Build and publish the target. |
 | Push to `main` changing only the workflow, helpers, tests or mounted adapter | Validate only. |
 | Tuesday at 03:17 UTC on `main` | Build and publish the target, even with unchanged inputs. |
-| Manual dispatch on `devl` | Build and verify `target` or `transition` on both platforms. Skip publication. |
-| Manual dispatch on `main` | Build and publish the selected `target` or `transition`. |
+| Manual dispatch on `devl` | Build and verify both platforms. Skip publication. |
+| Manual dispatch on `main` | Build and publish the target. |
 
-A manual run always builds. Omit the `force` and setup options. For a missed run, dispatch the required version and re-enable the schedule if necessary.
+For a missed release, dispatch the workflow on `main` and re-enable the schedule if necessary.
 
 ## Build and test
 
-Select the [fixed transition digest](requirements.md#fr-000--transition-version) or resolve the [rolling target](requirements.md#fr-001--rolling-base) once. Require Linux ARM64 and AMD64. Share the selection, commit, base digest and pin across a native runner matrix. Both versions use the same steps.
+Resolve the [rolling target](requirements.md#fr-001--rolling-base) once. Require Linux ARM64 and AMD64. Both native runners use the same commit, base digest and lock.
 
 ### Native checks
 
 Build once on each architecture. Test the exported image as its service user with sample configuration and synthetic mounts.
 
-- Confirm matching MagicMirror² versions across platforms and the pinned PyiCloud version. For transition require **2.37.0** and **2026.11.2**.
+- Confirm matching MagicMirror² versions across platforms and the pinned PyiCloud version.
 - Check Python 3.11 or later from the virtual environment, dependency consistency, CLI help and import of the [mounted adapter](../../icloud_reminders.py) without signing in.
 - Check the inherited service identity, groups and startup settings. The sample account map rejects writes and a session marker survives recreation.
 - Check the Electron executable matches the architecture and the sample server returns HTTP 200 without restarting.
@@ -51,18 +51,18 @@ Manual `devl` runs discard the images by default. With `retain_arm64` selected, 
 
 ## Publication
 
-Keep `contents: read` by default and pin actions to reviewed commits. Serialise releases. Only the publisher in this repository on `main` receives `packages: write` via `GITHUB_TOKEN`. It never runs a candidate image or consumes pull request artefacts. For either selection, confirm the source commit is still the tip of `main` before the first write.
+Keep `contents: read` by default and pin actions to reviewed commits. Serialise releases. Only the publisher in this repository on `main` receives `packages: write` via `GITHUB_TOKEN`. It never runs a candidate image or consumes pull request artefacts. Confirm the source commit is still the tip of `main` before the first write.
 
 1. Use Docker login and Buildx tooling with a standard OCI copy tool where needed. Copy the two tested manifests unchanged to `ghcr.io/scottwalshnz/mm-with-pyicloud`. Assemble one index with [source links](#distribution) under the unique build tag. Never rebuild in the publisher.
 2. With an empty Docker credential configuration, pull by index digest for each platform. Match both child digests to the tested pair. A single job can pull both without executing them.
-3. For a target, recheck the source commit against `main` and the upstream tag against the selected base. Update rolling only if both still match. A transition build finishes without changing any alias.
-4. Report the selection, versions, commit, base digest, tag, public index digest and outcome in the Actions summary. Use a successful run's index digest for installation.
+3. Recheck the source commit against `main` and the upstream tag against the selected base. Update rolling only if both still match.
+4. Report the versions, commit, base digest, tag, public index digest and outcome in the Actions summary. Use a successful run's index digest for installation.
 
 ### Image references
 
 | Reference | Use |
 | --- | --- |
-| `wolfi-electron-v<M>-pyicloud-<P>-<selection>-<run_id>-<run_attempt>` | Unique build tag using installed versions, selection and GitHub run identifiers. Never reassign it. |
+| `wolfi-electron-v<M>-pyicloud-<P>-target-<run_id>-<run_attempt>` | Unique build tag using installed versions and GitHub run identifiers. Never reassign it. |
 | `wolfi-electron` | The only moving tag for new builds. It follows verified targets. |
 | `@sha256:<index-digest>` | Stable Compose selection for both platforms. |
 
@@ -70,7 +70,7 @@ Leave existing numbered releases, version aliases and the old `state` artefact i
 
 ## Failure and retry
 
-Fix the cause and dispatch the same selection on the original branch. Rerun all jobs together. Reject missing or mixed attempts. An interrupted release may leave an unused public tag. Leave it alone. Failed checks prevent a rolling update. If the last write is uncertain, inspect the public digest before reporting the result. No retry changes an owner's pinned image.
+Fix the cause and dispatch the workflow on the original branch. Rerun all jobs together. Reject missing or mixed attempts. An interrupted release may leave an unused public tag. Leave it alone. Failed checks prevent a rolling update. If the last write is uncertain, inspect the public digest before reporting the result. No retry changes an owner's pinned image.
 
 ## Distribution
 
@@ -79,5 +79,3 @@ Preserve inherited notices. Review new dependencies. Use upstream metadata to li
 ## Retention
 
 Keep published images and required source copies in GHCR. Temporary build artefacts can expire after the run. Leave normal log retention unchanged. Keep the previous local image for [offline rollback](../docker-installation.md#upgrade-or-roll-back).
-
-**Transition support remains required.** Keep manual builds, the fixed base and client pin, the existing release and its digest. Only a separate maintainer decision can retire the transition option. If that happens, remove its selection and checks before changing the client pin. Preserve published digests.

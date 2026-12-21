@@ -87,10 +87,9 @@ docker exec "$id" python3 -EB -c "$http"
 
 version=$(jq -er '.version' "$work/probe")
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9a-zA-Z.-]+)?$ ]] || exit 1
-[[ $SELECTION == target || $version == 2.37.0 ]] || { echo "Expected MagicMirror 2.37.0, got $version"; exit 1; }
 recipe=$(jq -r '.[0].Config.Labels["org.opencontainers.image.revision"] // ""' "$work/base")
 report=$(jq -c --arg child "$child" --arg recipe "$recipe" --arg attempt "$ATTEMPT" \
   --arg hash "$(sha256sum "$archive" | cut -d' ' -f1)" '. + {$child,$recipe,$attempt,$hash}' "$work/probe")
 echo "$ARCH=$report" >> "$GITHUB_OUTPUT"
-printf '%s %s verified MagicMirror² %s and PyiCloud %s. Manifest %s. Archive SHA-256 %s.\n' \
-  "$SELECTION" "$ARCH" "$version" "$client" "$child" "$(jq -r .hash <<< "$report")" | tee -a "$GITHUB_STEP_SUMMARY"
+printf 'target %s verified MagicMirror² %s and PyiCloud %s. Manifest %s. Archive SHA-256 %s.\n' \
+  "$ARCH" "$version" "$client" "$child" "$(jq -r .hash <<< "$report")" | tee -a "$GITHUB_STEP_SUMMARY"

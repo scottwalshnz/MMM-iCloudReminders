@@ -1,32 +1,22 @@
 # MagicMirror² Docker image requirements
 
-The [image](system-context.md) supports Linux ARM64 and AMD64. Mirror owners choose when to install a published digest. Both versions below are supported.
+The [image](system-context.md) supports Linux ARM64 and AMD64. Mirror owners choose when to install a published digest.
 
-## Supported versions
-
-### FR-000 — Transition Version
-
-Keep `transition` available for manual builds. Use MagicMirror² **2.37.0** and `pyicloud[cli]==2026.11.2` on both platforms. Pin `karsten13/magicmirror:wolfi-electron-v2.37.0` to this upstream index.
-
-```text
-sha256:1de4dec6fd5e1f05bfcf77a60d78907510d7c0def51889c15f4966df627efb8e
-```
-
-Reject a mismatch. A transition build leaves rolling and existing version tags untouched. Retirement requires a separate maintainer decision.
+## Image inputs
 
 ### FR-001 — Rolling base
 
-For `target`, resolve `karsten13/magicmirror:wolfi-electron` once. Both native builds use that index. Only a verified, current target may move `wolfi-electron`.
+Resolve `karsten13/magicmirror:wolfi-electron` once. Both native builds use that index. Only a verified, current target may move `wolfi-electron`.
 
 ### FR-002 — Independent client version
 
-The [root requirement](../../requirements.txt) selects PyiCloud and its CLI. Keep one reproducible hashed lock for both platforms. A base update leaves the pin intact. Retain the current pin while transition support is required. [Module AD-DEP-001](../architectural-decisions.md#ad-dep-001--pin-pyicloud-to-2026112) governs subsequent upgrades.
+The [root requirement](../../requirements.txt) selects PyiCloud and its CLI. Keep one reproducible hashed lock for both platforms. A base update leaves the pin intact. [Module AD-DEP-001](../architectural-decisions.md#ad-dep-001--pin-pyicloud-to-2026112) governs subsequent upgrades.
 
 ## Build and publish
 
 ### FR-003 — Events and recovery
 
-Validate relevant pull requests read-only. Manual runs on `devl` build and verify either version on both platforms without package writes. Allow an optional one-day ARM64 download for a local trial. Manual runs on `main` publish the selected version. Build the target weekly and on changes to image inputs on `main`. Retry on the same branch with a fresh [workflow run](design.md#workflow-entry-points).
+Validate relevant pull requests read-only. Manual runs on `devl` build and verify the image on both platforms without package writes. Allow an optional one-day ARM64 download for a local trial. Manual runs on `main` publish the verified image. Build the target weekly and on changes to image inputs on `main`. Retry on the same branch with a fresh [workflow run](design.md#workflow-entry-points).
 
 ### FR-004 — Independent builds
 
@@ -42,7 +32,7 @@ Publish the two tested manifests as one public index in `ghcr.io/scottwalshnz/mm
 
 ### FR-007 — Safe promotion
 
-Serialise publication. Verify anonymous pulls of both platforms by index digest before updating rolling. Leave rolling alone on failed checks, a stale target or a transition build. A release never changes a host's pinned digest.
+Serialise publication. Verify anonymous pulls of both platforms by index digest before updating rolling. Leave rolling alone if checks fail or the target is stale. A release never changes a host's pinned digest.
 
 ## Operating constraints
 
@@ -64,4 +54,4 @@ Aim for $0 using standard public GitHub runners and GHCR. Keep one workflow and 
 
 ### NFR-005 — Retention
 
-Keep published images available by digest after temporary build files expire. Preserve the original Transition Version, earlier tags and required source copies. Mirror owners retain the previous local image for offline rollback.
+Keep published images available by digest after temporary build files expire. Preserve earlier tags and required source copies. Mirror owners retain the previous local image for offline rollback.

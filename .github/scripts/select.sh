@@ -16,22 +16,10 @@ case $GITHUB_EVENT_NAME:$GITHUB_REF in
   *) exit 1 ;;
 esac
 
-# Both selections share this pin until the maintainer retires transition builds.
-[[ $(<requirements.txt) == 'pyicloud[cli]==2026.11.2' ]] || { echo "Transition support requires PyiCloud 2026.11.2"; exit 1; }
 base=karsten13/magicmirror
-fixed=sha256:1de4dec6fd5e1f05bfcf77a60d78907510d7c0def51889c15f4966df627efb8e
-case $SELECTION in
-  target) ref=$base:wolfi-electron ;;
-  transition)
-    [[ $GITHUB_EVENT_NAME == workflow_dispatch ]] || exit 1
-    ref=$base@$fixed ;;
-  *) exit 1 ;;
-esac
-
 index=$RUNNER_TEMP/base.json
-docker buildx imagetools inspect --raw "$ref" > "$index"
+docker buildx imagetools inspect --raw "$base:wolfi-electron" > "$index"
 jq -e '[.manifests[].platform | select(.os=="linux" and (.architecture=="arm64" or .architecture=="amd64"))
         | .architecture] | sort == ["amd64","arm64"]' "$index"
 digest=sha256:$(sha256sum "$index" | cut -d' ' -f1)
-[[ $SELECTION == target || $digest == "$fixed" ]] || exit 1
 printf 'base=%s@%s\nrelease=%s\nattempt=%s\n' "$base" "$digest" "$release" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
