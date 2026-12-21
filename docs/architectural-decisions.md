@@ -9,12 +9,12 @@
 - **Rationale** — PyiCloud already handles list discovery and retrieves reminders from private and shared lists. [PyiCloud Reminders guide](https://github.com/timlaing/pyicloud/blob/2026.11.2/docs/services/reminders.md)
 - **Consequences** — Module maintainers own the integration and setup instructions. Changes to iCloud may require an upstream client update. [System context](system-context.md)
 
-### AD-DEP-001 — Pin PyiCloud to 2026.11.2
+### AD-DEP-001 — Pin PyiCloud in requirements.txt
 
 - **Context** — The installation instructions need a supported client release. [NFR-003](requirements.md#nfr-003--installation-and-configuration-guidance)
-- **Decision** — The module requires exactly `pyicloud[cli]==2026.11.2`. [PyPI release](https://pypi.org/project/pyicloud/2026.11.2/)
+- **Decision** — The module and [Docker build](mm-docker-image/design.md#dependency-and-image-contract) use the exact PyiCloud CLI version in [requirements.txt](../requirements.txt).
 - **Rationale** — Every installation uses the same code to interpret list IDs, parent links and due dates.
-- **Consequences** — The README or supporting Markdown includes a worked example using `icloud reminders lists` to find the full `List/…` ID of the intended list when two lists share a title. The example uses that ID as the list selector in the module configuration. Maintainers recheck list selection and reminder ordering when changing the pin.
+- **Consequences** — The README or supporting Markdown includes a worked example using `icloud reminders lists` to find the full `List/…` ID of the intended list when two lists share a title. The example uses that ID as the list selector in the module configuration. Maintainers recheck shared-list selection and manual reminder ordering before accepting a pin change.
 
 <a name="magicmirror-runtime"></a>
 

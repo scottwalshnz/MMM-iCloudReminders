@@ -13,7 +13,7 @@ Each browser instance requests the lists it displays. The shared helper answers 
 
 ## Account setup
 
-The mirror service runs `python3` from a Python 3.11 or later environment containing `pyicloud[cli]==2026.11.2`. `ICLOUD_REMINDERS_ACCOUNTS_FILE` points to a JSON file outside the web root. Each account has a public alias and its own persistent session directory. Only the mirror service user needs access to the file and directories. [PyiCloud release](https://pypi.org/project/pyicloud/2026.11.2/) · [FR-002](requirements.md#fr-002--independent-instances) · [AD-INT-002](architectural-decisions.md#ad-int-002--call-python-from-the-node-helper)
+The mirror service runs `python3` from a Python 3.11 or later environment containing the [pinned PyiCloud client and CLI](../requirements.txt). `ICLOUD_REMINDERS_ACCOUNTS_FILE` points to a JSON file outside the web root. Each account has a public alias and its own persistent session directory. Only the mirror service user needs access to the file and directories. [FR-002](requirements.md#fr-002--independent-instances) · [AD-INT-002](architectural-decisions.md#ad-int-002--call-python-from-the-node-helper)
 
 ```json
 {
@@ -23,7 +23,7 @@ The mirror service runs `python3` from a Python 3.11 or later environment contai
 
 The CLI and adapter take turns owning a session directory. For first sign-in, renewal and list discovery, stop polling and wait for the active adapter before using the CLI as the service user. Resume polling after the CLI exits. If two aliases point to the same resolved directory, a request for either reports `CONFIG` before Python opens it. [PyiCloud setup](pyicloud-setup.md) · [Session ownership](https://github.com/timlaing/pyicloud/blob/2026.11.2/docs/guides/compatibility.md#saved-state-permissions-and-ownership)
 
-Suppose the list output shows two entries titled `Home`, one with `scope: "private"` and `id: "List/A"`, the other with `scope: "shared"` and `id: "List/B"`. Set `config: { account: "home", lists: "List/B" }` to display the shared list. Use the full ID from the actual output. [NFR-003](requirements.md#nfr-003--installation-and-configuration-guidance) · [AD-DEP-001](architectural-decisions.md#ad-dep-001--pin-pyicloud-to-2026112) · [PyiCloud CLI guide](https://github.com/timlaing/pyicloud/blob/2026.11.2/docs/guides/cli.md)
+Suppose the list output shows two entries titled `Home`, one with `scope: "private"` and `id: "List/A"`, the other with `scope: "shared"` and `id: "List/B"`. Set `config: { account: "home", lists: "List/B" }` to display the shared list. Use the full ID from the actual output. [NFR-003](requirements.md#nfr-003--installation-and-configuration-guidance) · [AD-DEP-001](architectural-decisions.md#ad-dep-001--pin-pyicloud-in-requirementstxt) · [PyiCloud CLI guide](https://github.com/timlaing/pyicloud/blob/2026.11.2/docs/guides/cli.md)
 
 ## Instance lifecycle and socket messages
 

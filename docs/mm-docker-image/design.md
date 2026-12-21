@@ -6,16 +6,19 @@ One workflow builds, tests and publishes the [Target image](requirements.md#fr-0
 
 Keep the event rules and job permissions in `.github/workflows/docker-image.yml`. Prefer standard GitHub Actions and Docker Buildx. Aim for two or three small helpers and roughly 200–350 lines of automation including YAML. This is a guide to maintainability. Keep checks readable and avoid hiding complexity in inline shell.
 
-Use [the Dockerfile](../../docker/Dockerfile) and [lock](../../docker/requirements.lock) as the only build inputs in the Docker context. Mount the module at runtime. Keep installation, sign-in, upgrades and rollback in the installation guide.
+The Docker context contains only [the Dockerfile](../../docker/Dockerfile) and the generated `requirements.lock`. Mount the module at runtime. Keep installation, sign-in, upgrades and rollback in the installation guide.
 
 ## Dependency and image contract
 
-Regenerate the lock from [requirements.txt](../../requirements.txt) with the workflow's pinned `uv` version. Require a clean diff.
+[Dependabot](../../.github/dependabot.yml) checks [requirements.txt](../../requirements.txt) weekly and proposes a PyiCloud update to `devl`. A pull request runs both native builds. Review the change and its [module checks](../architectural-decisions.md#ad-dep-001--pin-pyicloud-in-requirementstxt) before merging. Publication follows a separate promotion to `main`.
+
+The `select` job accepts one `pyicloud[cli]==X.Y.Z` pin. It runs the workflow’s pinned `uv` once per attempt.
 
 ```sh
-uv pip compile --universal --python-version 3.11 --generate-hashes requirements.txt -o docker/requirements.lock
-git diff --exit-code -- docker/requirements.lock
+uv pip compile --universal --python-version 3.11 --generate-hashes requirements.txt > "$RUNNER_TEMP/requirements.lock"
 ```
+
+The job passes the compressed lock and its SHA-256 to both runners as job outputs. Each runner verifies the decoded bytes before building. The image keeps the lock at `/tmp/requirements.lock`. There is no lockfile to commit. A later run can resolve newer compatible indirect dependencies.
 
 Build from `karsten13/magicmirror@<base-index-digest>`. Install the locked wheels with `--require-hashes --only-binary=:all:` into `/opt/pyicloud`. Put its `bin` first on `PATH` and restore the base service user. Inherit the entry point, command and working directory.
 
@@ -24,7 +27,7 @@ Build from `karsten13/magicmirror@<base-index-digest>`. Install the locked wheel
 | Event | Behaviour |
 | --- | --- |
 | Relevant pull request into `devl` or `main` | Validate the target on both platforms with read-only permissions. |
-| Push to `main` changing the Dockerfile, lock or root pin | Build and publish the target. |
+| Push to `main` changing the Dockerfile or root pin | Build and publish the target. |
 | Push to `main` changing only the workflow, helpers, tests or mounted adapter | Validate only. |
 | Tuesday at 03:17 UTC on `main` | Build and publish the target, even with unchanged inputs. |
 | Manual dispatch on `devl` | Build and verify both platforms. Skip publication. |

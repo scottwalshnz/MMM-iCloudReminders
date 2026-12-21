@@ -10,7 +10,7 @@ Resolve `karsten13/magicmirror:wolfi-electron` once. Both native builds use that
 
 ### FR-002 — Independent client version
 
-The [root requirement](../../requirements.txt) selects PyiCloud and its CLI. Keep one reproducible hashed lock for both platforms. A base update leaves the pin intact. [Module AD-DEP-001](../architectural-decisions.md#ad-dep-001--pin-pyicloud-to-2026112) governs subsequent upgrades.
+Use [requirements.txt](../../requirements.txt) as the only PyiCloud CLI version pin. Generate one hashed dependency lock per attempt for both platforms. A base update leaves the pin intact. [Module AD-DEP-001](../architectural-decisions.md#ad-dep-001--pin-pyicloud-in-requirementstxt) governs upgrades.
 
 ## Build and publish
 

@@ -36,15 +36,11 @@ git clone https://github.com/scottwalshnz/MMM-iCloudReminders.git
 cd MMM-iCloudReminders
 ```
 
-The module needs Python 3.11 or later. 
-- PyiCloud itself supports Python 3.10 and later.
-- The adapter uses `datetime.UTC`, which Python added in 3.11. 
-
-
+The adapter needs Python 3.11 or later for `datetime.UTC`.
 
 ### Update
 
-Pull the latest changes from the branch your checkout tracks, then restart MagicMirror².
+Pull the latest changes from the branch your checkout tracks. If [requirements.txt](requirements.txt) changes, [reinstall the Python requirements](docs/pyicloud-setup.md) or [upgrade to an image with the matching PyiCloud version](docs/docker-installation.md#upgrade-or-roll-back). Restart MagicMirror².
 
 ```bash
 cd ~/MagicMirror/modules/MMM-iCloudReminders

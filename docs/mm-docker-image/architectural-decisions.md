@@ -10,7 +10,7 @@ Resolve the [rolling base](requirements.md#fr-001--rolling-base) once. Both nati
 
 ### AD-IMG-002 — Derive the lock from the module pin
 
-Generate one hashed lock from the [module pin](../../requirements.txt). Install it in an isolated environment using the base's Python. The [launcher](../../adapter-exchange.js) finds it via `PATH`. Mount the real adapter for tests so the image needs neither a copy of the module nor a second list of imports. [FR-002](requirements.md#fr-002--independent-client-version)
+Generate one hashed lock per attempt from the [module pin](../../requirements.txt). Both platforms install identical locked versions where applicable. Compatible indirect dependencies can change between runs. This lets Dependabot propose one editable pin without a second lock update. Install the wheels in an isolated environment using the base's Python. The [launcher](../../adapter-exchange.js) finds it via `PATH`. Mount the real adapter for tests so the image needs neither a copy of the module nor a second list of imports. [FR-002](requirements.md#fr-002--independent-client-version)
 
 ## Release controls
 

@@ -2,7 +2,7 @@
 
 ## Install the pinned client
 
-Use Python 3.11 or later in the environment that runs the MagicMirror² service. The module pins `pyicloud[cli]==2026.11.2` in `requirements.txt`. The pinned client supports Python 3.10 and later. The adapter imports `datetime.UTC` from Python 3.11.
+Use Python 3.11 or later in the environment that runs the MagicMirror² service. The adapter uses `datetime.UTC`, which Python added in 3.11. The module and Docker build share the [PyiCloud CLI pin](../requirements.txt).
 
 In a container, install the dependency when building the image and mount a persistent session directory outside the web root. On a host, you can use a virtual environment. Put its `bin` directory first on `PATH` for the service and your setup shell. For example, a service using `/opt/pyicloud` puts `/opt/pyicloud/bin` first. Restart the service if you change its environment.
 
@@ -14,7 +14,7 @@ python3 -m pip install -r requirements.txt
 python3 -c "from importlib.metadata import version; print(version('pyicloud'))"
 ```
 
-The last command should print `2026.11.2`.
+The last command should print the version after `==` in `requirements.txt`.
 
 ## Pause and resume reminder polling
 

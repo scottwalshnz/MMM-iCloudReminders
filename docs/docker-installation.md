@@ -41,9 +41,11 @@ To roll back, restore the previous digest and recreate the service. For offline 
 
 ## Source and release maintenance
 
-Find source links in the image description and the project repository at the release commit. The image retains upstream notices. The release lock lists the exact Python dependencies, with matching versions on PyPI.
+Find source links in the image description and the project repository at the release commit. The image retains upstream notices. Use `docker compose exec magicmirror cat /tmp/requirements.lock` to see the Python packages and hashes selected for that build.
 
-The workflow builds a target every Tuesday and when image inputs change on `main`. For a missed build, choose **Run workflow** on `main`. Re-enable a disabled schedule in GitHub Actions.
+Dependabot proposes weekly [PyiCloud pin](../requirements.txt) updates to `devl` when available. Both native builds test the proposed pin. Review the change before merging it. A merge to `devl` alone leaves published images unchanged.
+
+The workflow publishes every Tuesday at 03:17 UTC and when the Dockerfile or the pin changes on `main`. For a missed build, choose **Run workflow** on `main`. Re-enable a disabled schedule in GitHub Actions.
 
 To verify the image before release, choose **Run workflow** on `devl`. Both native jobs and `compare` must pass and `publish` must be skipped. The optional [ARM64 trial download](mm-docker-image/design.md#native-checks) is public to signed-in readers for up to one day. Leave it off for routine checks.
 
