@@ -22,30 +22,34 @@ MagicMirror² sends reminder text to every connected client using this module, s
 
 ## Install
 
-The module requires PyiCloud.
+### MagicMirrorOS with Electron
 
-For a prebuilt image with Python and PyiCloud included, follow [Docker Compose installation](docs/docker-installation.md).
+Follow the [MagicMirrorOS guide](docs/docker-installation.md). The prebuilt image includes MagicMirror², Electron, Python and the PyiCloud client and CLI. Install the module separately in the mounted `modules` directory, connect your account and choose your lists.
 
-[PyiCloud Install and setup](docs/pyicloud-setup.md)
+### Without Docker
 
-Before installing PyiCloud, clone the repository into your MagicMirror² `modules` directory.
+Use Python 3.11 or later. Clone the module into your MagicMirror² installation.
 
-```bash
+```sh
 cd ~/MagicMirror/modules
 git clone https://github.com/scottwalshnz/MMM-iCloudReminders.git
 cd MMM-iCloudReminders
 ```
 
-The adapter needs Python 3.11 or later for `datetime.UTC`.
+[Install PyiCloud and connect your account](docs/pyicloud-setup.md#install-the-pinned-client), then [configure the module](#configuration).
 
-### Update
+## Update
 
-Pull the latest changes from the branch your checkout tracks. If [requirements.txt](requirements.txt) changes, [reinstall the Python requirements](docs/pyicloud-setup.md) or [upgrade to an image with the matching PyiCloud version](docs/docker-installation.md#upgrade-or-roll-back). Restart MagicMirror².
+**MagicMirrorOS.** [Update the mounted checkout](docs/docker-installation.md#upgrade-or-roll-back). Change the image when the new [PyiCloud pin](requirements.txt) differs from the installed version or you want a newer MagicMirror² build. Replacing the image leaves the module files unchanged.
 
-```bash
+**Without Docker.** In a clean checkout on your tracked branch, run
+
+```sh
 cd ~/MagicMirror/modules/MMM-iCloudReminders
 git pull --ff-only
 ```
+
+If `requirements.txt` changed, [reinstall the pinned client](docs/pyicloud-setup.md#install-the-pinned-client) in the service environment. Restart MagicMirror².
 
 ## Configuration
 

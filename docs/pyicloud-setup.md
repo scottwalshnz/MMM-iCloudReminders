@@ -4,7 +4,16 @@
 
 Use Python 3.11 or later in the environment that runs the MagicMirror² service. The adapter uses `datetime.UTC`, which Python added in 3.11. The module and Docker build share the [PyiCloud CLI pin](../requirements.txt).
 
-In a container, install the dependency when building the image and mount a persistent session directory outside the web root. On a host, you can use a virtual environment. Put its `bin` directory first on `PATH` for the service and your setup shell. For example, a service using `/opt/pyicloud` puts `/opt/pyicloud/bin` first. Restart the service if you change its environment.
+On [MagicMirrorOS](docker-installation.md), the prebuilt image includes Python and the pinned client. Skip the host installation commands below.
+
+For a host installation, create a virtual environment as the service user.
+
+```sh
+python3 -m venv "$HOME/.venvs/pyicloud"
+export PATH="$HOME/.venvs/pyicloud/bin:$PATH"
+```
+
+Put the same absolute `bin` path first on the service’s `PATH`. Restart the service if you change its environment.
 
 From the module directory in that environment, install the pin and run the version check as the service user.
 
@@ -24,7 +33,7 @@ After the last CLI command exits, restore each entry’s previous `disabled` set
 
 ## Sign-in and renewal
 
-Use a shell as the mirror service user, inside its container if applicable. Choose a private session directory the service user owns. Reuse it when renewing the session and after restarting the service.
+Use a shell as the mirror service user, inside its container if applicable. Choose a private session directory the service user owns. For the example path below, have an administrator create it first if necessary. Reuse it when renewing the session and after restarting the service.
 
 Pause polling and wait for the adapter before signing in. [Pause and resume reminder polling](#pause-and-resume-reminder-polling)
 
@@ -75,7 +84,7 @@ Save the override and run `sudo systemctl restart magicmirror.service`. The serv
 
 ### With Docker Compose
 
-Under the MagicMirror² service in your Compose file, mount the account file read-only (`ro`) and the saved session directory read-write (`rw`) so PyiCloud can update the session. Each mount lists the host path first, then the container path and access mode.
+Under the MagicMirror² service in your Compose file, mount the account file read-only (`ro`) and the persistent session directory read-write (`rw`) so PyiCloud can update the session. Each mount lists the host path first, then the container path and access mode.
 
 ```yaml
 environment:
@@ -87,7 +96,7 @@ volumes:
 
 Replace `/srv/mirror/session` with the host directory that holds your saved session. Use the container paths for `ICLOUD_REMINDERS_ACCOUNTS_FILE` and `cookieDirectory`. If the session already has a persistent mount, reuse it and use its container path for `cookieDirectory`.
 
-From the Compose project directory, run `docker compose up -d magicmirror` to apply the changes, substituting your service name. [Docker Compose command reference](https://docs.docker.com/reference/cli/docker/compose/up/)
+On MagicMirrorOS, return to [Install the module and image](docker-installation.md#install-the-module-and-image) to start the service and sign in.
 
 ## List discovery
 
@@ -103,4 +112,4 @@ icloud reminders lists --username "$apple_id" --session-dir "$session_dir" --for
 
 Keep the full ID, including the `List/` prefix, and the scope and zone information to distinguish lists with the same title. Use `--format text` to see their colours alongside the IDs. Resume polling only after the CLI exits.
 
-For a new account, connect the saved session to the alias that the module uses. [Bind the saved account to an alias](#bind-the-saved-account-to-an-alias)
+Before enabling the module, check that the [account alias](#bind-the-saved-account-to-an-alias) matches your [module configuration](../README.md#configuration).

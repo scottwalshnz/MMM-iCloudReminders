@@ -6,7 +6,7 @@ One workflow builds, tests and publishes the [Target image](requirements.md#fr-0
 
 Keep the event rules and job permissions in `.github/workflows/docker-image.yml`. Prefer standard GitHub Actions and Docker Buildx. Aim for two or three small helpers and roughly 200–350 lines of automation including YAML. This is a guide to maintainability. Keep checks readable and avoid hiding complexity in inline shell.
 
-The Docker context contains only [the Dockerfile](../../docker/Dockerfile) and the generated `requirements.lock`. Mount the module at runtime. Keep installation, sign-in, upgrades and rollback in the installation guide.
+The Docker context contains only [the Dockerfile](../../docker/Dockerfile) and the generated `requirements.lock`. Mount the module at runtime. Keep installation, upgrades and rollback in the installation guide. Link to the shared [sign-in procedure](../pyicloud-setup.md#sign-in-and-renewal).
 
 ## Dependency and image contract
 
