@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: MagicMirror Docker image
+
+on:
+  workflow_dispatch:
+    inputs:
+      selection:
+        type: choice
+        required: true
+        options: [target, transition]
+        default: target
+      retain_arm64:
+        description: Keep the devl ARM64 image for a local trial (public download, one day)
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 3 * * 2'
+  pull_request:
+    branches: [devl, main]
+    paths: &image_paths
+      - requirements.txt
+      - docker/**
+      - icloud_reminders.py
+      - test/docker-*.mjs
+      - .github/scripts/**
+      - .github/workflows/docker-image.yml
+  push:
+    branches: [main]
+    paths: *image_paths
+
+permissions:
+  contents: read
+
+env:
+  SELECTION: ${{ inputs.selection || 'target' }}
+
+jobs:
+  select:
+    runs-on: ubuntu-24.04
+    outputs:
+      base: ${{ steps.plan.outputs.base }}
+      release: ${{ steps.plan.outputs.release }}
+      attempt: ${{ steps.plan.outputs.attempt }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false, fetch-depth: 0}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: {version: '0.14.0', enable-cache: false}
+      - name: Check the lock and select one base
+        id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          uv pip compile --universal --python-version 3.11 --generate-hashes requirements.txt -o docker/requirements.lock
+          git diff --exit-code -- docker/requirements.lock
+          bash .github/scripts/select.sh
+
+  native:
+    needs: select
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+          - {arch: amd64, runner: ubuntu-24.04}
+    runs-on: ${{ matrix.runner }}
+    outputs:
+      arm64: ${{ steps.test.outputs.arm64 }}
+      amd64: ${{ steps.test.outputs.amd64 }}
+    steps:
+      - *checkout
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with: {cache-binary: false}
+      - name: Build and test the native image
+        id: test
+        env:
+          ARCH: ${{ matrix.arch }}
+          BASE: ${{ needs.select.outputs.base }}
+          ATTEMPT: ${{ needs.select.outputs.attempt }}
+        run: bash .github/scripts/native.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: >-
+          needs.select.outputs.release == 'true' ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/devl'
+          && inputs.retain_arm64 && matrix.arch == 'arm64')
+        with:
+          name: image-${{ matrix.arch }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/image.tar
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  compare:
+    needs: [select, native]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require the same installed MagicMirror version
+        env:
+          ATTEMPT: ${{ needs.select.outputs.attempt }}
+          ARM: ${{ fromJSON(needs.native.outputs.arm64).version }}
+          AMD: ${{ fromJSON(needs.native.outputs.amd64).version }}
+        run: '[[ "$ATTEMPT" == "$GITHUB_RUN_ATTEMPT" && -n "$ARM" && "$ARM" == "$AMD" ]]'
+
+  publish:
+    needs: [select, native, compare]
+    if: >-
+      needs.select.outputs.release == 'true' && github.repository == 'scottwalshnz/MMM-iCloudReminders'
+      && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    concurrency: {group: magicmirror-image-release, queue: max}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - *checkout
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
+        with: {version: '1.5.0', token: ''}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - name: Publish the tested pair and verify anonymous access
+        env:
+          BASE: ${{ needs.select.outputs.base }}
+          ARM: ${{ needs.native.outputs.arm64 }}
+          AMD: ${{ needs.native.outputs.amd64 }}
+          COPIES: ${{ vars.MM_DOCKER_REQUIRED_SOURCE_COPIES }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/publish.sh

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4 — 2026-12-21
+
+- Add an optional MagicMirror² Docker image for Linux ARM64 and AMD64. It includes Electron, Python and the PyiCloud 2026.11.2 client and CLI. The image installs hash-locked dependencies in an isolated environment and keeps the upstream service user and startup settings. Existing module settings and reminder behaviour stay the same.
+- Offer two builds. `transition` keeps MagicMirror² 2.37.0 on a fixed upstream image. `target` follows the upstream Wolfi Electron image and builds every Tuesday at 03:17 UTC and when the Dockerfile, dependency lock or PyiCloud pin changes on `main`.
+- Test both platforms on native GitHub Actions runners. Check the mounted adapter, CLI, private mount permissions, Electron architecture and sample server before comparing versions. Pull requests validate relevant changes. Manual checks on `devl` can retain the ARM64 image for a one-day trial without publishing it to the registry.
+- Publish the tested pair from `main` to GitHub Container Registry under a unique build tag. Verify anonymous pulls on both platforms before moving `wolfi-electron` to a current Target build. Transition builds leave that tag unchanged. Preserve earlier releases, licence notices and links to matching sources.
+- Document [Docker Compose installation and rollback](docs/docker-installation.md). Pin the public multi-platform index by digest, mount the module and configuration separately, keep the account map read-only and reuse the writable session directory. Retain the previous image so you can roll back offline.
+
 ## 0.1.3 — 2026-12-17
 
 - Align list headings, reminder titles, notes, URLs and status messages to the start of the text direction across MagicMirror² regions. The centre panel stays centred on screen, with left-aligned reminders in English. Subtasks retain their indentation and the date column stays at the right edge in English.
