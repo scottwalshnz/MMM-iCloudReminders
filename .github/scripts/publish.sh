@@ -85,9 +85,10 @@ jq -e --argjson pair "$pair" '
   .manifests | length==2 and (map(.platform.architecture)|sort)==["amd64","arm64"]
   and all(.[]; .platform.os=="linux" and .digest==$pair[.platform.architecture].child)' public.json
 digest=sha256:$(sha256sum public.json | cut -d' ' -f1)
-for arch in arm64 amd64; do
-  docker --config "$anonymous" pull --platform "linux/$arch" "$image@$digest"
-done
+docker --config "$anonymous" pull --platform linux/arm64 "$image@$digest"
+# The classic Docker store binds one local image ID to each index digest.
+docker --config "$anonymous" image rm "$image@$digest"
+docker --config "$anonymous" pull --platform linux/amd64 "$image@$digest"
 if [[ $SELECTION == target ]]; then
   upstream=$(docker buildx imagetools inspect --raw karsten13/magicmirror:wolfi-electron | sha256sum)
   [[ $BASE == "karsten13/magicmirror@sha256:${upstream%% *}" ]] || exit 1

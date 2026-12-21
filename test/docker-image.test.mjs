@@ -35,7 +35,16 @@ case "$(basename "$0") $*" in
   "docker login "*) cat >/dev/null ;;
   "docker buildx imagetools create "*) ;;
   "docker --config "*)
-    [[ $(cat "$2/config.json") == '{"auths":{"ghcr.io":{}}}' && $3 == pull && $5 != "$FAIL_PULL" ]] ;;
+    [[ $(cat "$2/config.json") == '{"auths":{"ghcr.io":{}}}' ]] || exit 1
+    case "$3" in
+      pull)
+        [[ $5 != "$FAIL_PULL" && ! -e local-ref ]] || exit 1
+        printf '%s' "$6" >local-ref ;;
+      image)
+        [[ $4 == rm && $5 == "$(cat local-ref)" && -z "$FAIL_REMOVE" ]] || exit 1
+        rm local-ref ;;
+      *) exit 99 ;;
+    esac ;;
   "oras cp --from-oci-layout "*) ;;
   "oras manifest fetch "*) [[ -n "$DOCKER_CONFIG" ]]; printf '%s' "$INDEX" >public.json ;;
   "oras tag "*) [[ $TAG_ERROR == no ]] ;;
@@ -66,7 +75,7 @@ function run(script, overrides = {}, success = true) {
       GITHUB_RUN_ID: "17", GITHUB_RUN_ATTEMPT: "2", GITHUB_SHA: "abcdef", TIP: "abcdef", LATE_TIP: "",
       GITHUB_EVENT_NAME: "workflow_dispatch", SELECTION: "target", BEFORE: "123", CHANGED: "",
       BASE: "karsten13/magicmirror@sha256:" + hash(base), UPSTREAM: base,
-      ARM: JSON.stringify(arm), AMD: JSON.stringify(amd), INDEX: index, FAIL_PULL: "",
+      ARM: JSON.stringify(arm), AMD: JSON.stringify(amd), INDEX: index, FAIL_PULL: "", FAIL_REMOVE: "",
       ROLLING: "sha256:" + hash(index), TAG_ERROR: "no", COPY_MODE: "", KNOWN_TAG: "", ...overrides,
     }
     const result = spawnSync("bash", [resolve(".github/scripts/" + script + ".sh")], { cwd: dir, env, encoding: "utf8" })
@@ -105,10 +114,12 @@ assert.equal(run("select", { SELECTION: "transition", PIN: pin + "0" }, false).c
 
 const target = run("publish")
 assert.match(target.outputs, /wolfi-electron-v2\.37\.0-pyicloud-2026\.11\.2-target-17-2/)
-assert.match(target.calls, /pull --platform linux\/arm64 .*@sha256:.*\n.*pull --platform linux\/amd64 .*@sha256:.*\n[\s\S]*oras tag .* wolfi-electron/)
 const published = "ghcr.io/scottwalshnz/mm-with-pyicloud@sha256:" + hash(index)
 for (const arch of ["amd64", "arm64"]) assert.ok(target.calls.includes("pull --platform linux/" + arch + " " + published))
+assert.ok(target.calls.includes("image rm " + published))
 assert.ok(target.calls.includes("oras tag " + published + " wolfi-electron"))
+assert.match(target.calls, /pull --platform linux\/arm64 .*\n.*image rm .*\n.*pull --platform linux\/amd64 .*[\s\S]*oras tag .* wolfi-electron/)
+assert.doesNotMatch(run("publish", { FAIL_REMOVE: "yes" }, false).calls, /pull --platform linux\/amd64|oras tag/)
 assert.doesNotMatch(run("publish", { SELECTION: "transition", BASE: "karsten13/magicmirror@sha256:" + fixed }).calls, /oras tag/)
 const moved = run("publish", { LATE_TIP: "other" }, false)
 assert.match(moved.calls, /pull --platform linux\/amd64/)
